@@ -1,0 +1,39 @@
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
+index 0afeadb..6c29685 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
+@@ -591,6 +591,34 @@ fun SearchScreen(
+                     )
+                 }
+             }
++
++            AnimatedVisibility(
++                visible = (isTv || showFloatingAction) && !isImeVisible,
++                enter = fadeIn() + slideInVertically { it / 2 },
++                exit = fadeOut() + slideOutVertically { it / 2 },
++                modifier =
++                    Modifier
++                        .align(Alignment.BottomEnd)
++                        .padding(
++                            end = 16.dp,
++                            bottom = maxOf(imeBottomInset, floatingActionsBottomInset.value) + 84.dp,
++                        ),
++            ) {
++                FloatingActionButton(
++                    onClick = {
++                        dismissKeyboardAndFocus()
++                        navigator.navigate(Screen.JioSaavn)
++                    },
++                    shape = RoundedCornerShape(12.dp),
++                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
++                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
++                ) {
++                    Icon(
++                        imageVector = MetrolistIcons.Outlined.MusicNote,
++                        contentDescription = "JioSaavn",
++                    )
++                }
++            }
+         }
+     }
+ 

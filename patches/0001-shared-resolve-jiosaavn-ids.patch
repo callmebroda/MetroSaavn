@@ -1,0 +1,44 @@
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/di/SharedModule.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/di/SharedModule.kt
+index 8aea06f..1b23363 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/di/SharedModule.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/youtube/di/SharedModule.kt
+@@ -19,6 +19,8 @@ import com.metrolist.shared.api.lyrics.LyricsFetcher
+ import com.metrolist.shared.api.lyrics.LyricsTranslationClient
+ import com.metrolist.shared.api.lyrics.YouTubeLyricsApi
+ import com.metrolist.shared.api.musicvideo.MusicVideoResolver
++import com.metrolist.shared.jiosaavn.JioSaavnRepository
++import com.metrolist.shared.jiosaavn.JioSaavnStreamResolver
+ import com.metrolist.shared.repository.LyricsRepository
+ import com.metrolist.shared.state.GlobalYouTube
+ import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
+@@ -71,15 +73,22 @@ val sharedModule =
+             )
+         }
+ 
++        single { JioSaavnRepository() }
++
+         single<StreamResolver> {
+-            DefaultStreamResolver(
+-                extractor = get(),
+-                innerTube = get(),
+-                tokenProvider = getOrNull(),
+-                clientHealthTracker = get(),
+-                playerConfigRefresh = { get<YouTubeCipherService>().refreshAfterStreamRejection() },
+-                musicVideoResolver = get(),
+-                localAudioSource = getOrNull<LocalAudioSource>(),
++            // MetroSaavn: JioSaavn ids are served from JioSaavn, everything else falls through to YouTube.
++            JioSaavnStreamResolver(
++                delegate =
++                    DefaultStreamResolver(
++                        extractor = get(),
++                        innerTube = get(),
++                        tokenProvider = getOrNull(),
++                        clientHealthTracker = get(),
++                        playerConfigRefresh = { get<YouTubeCipherService>().refreshAfterStreamRejection() },
++                        musicVideoResolver = get(),
++                        localAudioSource = getOrNull<LocalAudioSource>(),
++                    ),
++                repository = get(),
+             )
+         }
+ 

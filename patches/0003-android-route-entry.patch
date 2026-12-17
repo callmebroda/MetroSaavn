@@ -1,0 +1,23 @@
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt
+index e521057..0fcf210 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt
+@@ -207,6 +207,7 @@ import com.metrolist.android.ui.screens.HistoryScreen
+ import com.metrolist.android.ui.screens.HomeScreen
+ import com.metrolist.android.ui.screens.HomeSectionScreen
+ import com.metrolist.android.ui.screens.IntegrationsScreen
++import com.metrolist.android.ui.screens.JioSaavnScreen
+ import com.metrolist.android.ui.screens.LibraryScreen
+ import com.metrolist.android.ui.screens.LoginScreen
+ import com.metrolist.android.ui.screens.PlaylistScreen
+@@ -2665,6 +2666,10 @@ fun getEntryProvider(
+             )
+         }
+ 
++        entry<Screen.JioSaavn>(metadata = navTabMetadata) {
++            JioSaavnScreen(onNavigateBack = { navigator.goBack() })
++        }
++
+         entry<Screen.Recognition>(metadata = navTabMetadata) {
+             RecognitionScreen(
+                 onNavigateBack = { navigator.goBack() },

@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+#
+# Regenerate the patch set from a working checkout that you have already fixed up.
+#
+#   ./scripts/regenerate.sh [patched-checkout]
+#
+# Everything modified in the checkout is split back into patches/ (tracked files)
+# and overlay/ (new files). Review the diff before committing.
+
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WORK="${1:-$REPO_ROOT/.upstream}"
+
+if [ ! -d "$WORK/.git" ]; then
+    echo "not a git checkout: $WORK" >&2
+    exit 1
+fi
+
+declare -A PATCHES=(
+    ["shared/src/commonMain/kotlin/com/metrolist/shared/youtube/di/SharedModule.kt"]="0001-shared-resolve-jiosaavn-ids.patch"
+    ["shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/Screen.kt"]="0002-shared-jiosaavn-route.patch"
+    ["androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt"]="0003-android-route-entry.patch"
+    ["androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt"]="0004-android-search-fab.patch"
+    ["androidApp/build.gradle.kts"]="0005-android-branding-arm64.patch"
+)
+
+cd "$WORK"
+
+for file in "${!PATCHES[@]}"; do
+    out="$REPO_ROOT/patches/${PATCHES[$file]}"
+    git diff -- "$file" > "$out"
+    if [ -s "$out" ]; then
+        echo "wrote patches/${PATCHES[$file]}"
+    else
+        echo "warning: $file has no changes; patch left empty" >&2
+    fi
+done
+
+echo "==> overlay (untracked files)"
+git ls-files --others --exclude-standard | while read -r file; do
+    case "$file" in
+        .upstream/*) continue ;;
+    esac
+    mkdir -p "$REPO_ROOT/overlay/$(dirname "$file")"
+    cp "$file" "$REPO_ROOT/overlay/$file"
+    echo "    $file"
+done
+
+echo
+echo "Review with: git -C $REPO_ROOT status && git -C $REPO_ROOT diff"

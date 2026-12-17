@@ -1,0 +1,96 @@
+# MetroSaavn
+
+A patchwork build of [Metrolist](https://github.com/MetrolistGroup/Metrolist) (GPL-3.0) with
+[JioSaavn](https://www.jiosaavn.com) streaming added: search JioSaavn, play at the highest
+bitrate it serves, keep everything else from upstream.
+
+This repository contains **no Metrolist source**. It holds only the JioSaavn integration:
+
+```
+overlay/     new files, copied into the checkout (never conflict on sync)
+patches/     edits to upstream files, one concern per patch
+scripts/     apply.sh fetches upstream and layers the integration on top
+upstream.ref the Metrolist tag this build tracks
+```
+
+That split is the point: an upstream release is a one-line change to `upstream.ref`, so the
+integration is not a fork you have to keep merging.
+
+## Build
+
+Locally:
+
+```bash
+./scripts/apply.sh                 # clones Metrolist @ upstream.ref into .upstream
+cd .upstream
+./gradlew :androidApp:assembleDebug
+# APK: androidApp/build/outputs/apk/debug/
+```
+
+On GitHub: push to `main`, or run **Actions → Build MetroSaavn APK → Run workflow**. The APK
+lands in the run's artifacts as `MetroSaavn-<ref>-arm64`. You can pass a different upstream
+tag/branch/sha as the `upstream_ref` input to try a newer Metrolist without touching the repo.
+
+Requirements: JDK 21, Android SDK with NDK `30.0.16248370` and CMake `3.22.1` (the workflow
+installs these).
+
+## What the integration does
+
+| Piece | Where | Purpose |
+| --- | --- | --- |
+| `JioSaavnApi` | `overlay/.../jiosaavn/` | Search, song details, signed CDN URL via `song.generateAuthToken` at 320 kbps |
+| `JioSaavnRepository` | same | Maps JioSaavn songs to Metrolist `SongItem`s, ids prefixed `jiosaavn:` |
+| `JioSaavnStreamResolver` | same | Decorates Metrolist's `StreamResolver`: `jiosaavn:` ids resolve from JioSaavn, everything else falls through to YouTube untouched |
+| `JioSaavnScreen` | `overlay/.../ui/screens/` | Search screen: query, results, tap to play |
+| DI + route + entry point | `patches/` | Binds the resolver in Koin, adds the `Screen.JioSaavn` route and a music-note button on the Search screen |
+
+Playback quality is always the highest JioSaavn serves (320 kbps). There is no download
+support, by design.
+
+## Updating upstream
+
+```bash
+# 1. try a new tag
+./scripts/apply.sh v14.2.0
+
+# 2. if a patch no longer applies, fix the checkout by hand
+cd .upstream && ./gradlew :androidApp:assembleDebug   # iterate until it builds
+
+# 3. regenerate the patch set from the fixed checkout
+cd .. && ./scripts/regenerate.sh
+
+# 4. commit, bump upstream.ref, rebuild
+```
+
+`apply.sh` applies with `git apply --3way` and falls back to `patch -F3`, then verifies that
+every integration point is present. It fails loudly rather than producing a silently
+unpatched build.
+
+## Branding
+
+- App name: **MetroSaavn**
+- Application id: `com.broda.metrosaavn` (`com.broda.metrosaavn.debug` for debug builds)
+- ABI: `arm64-v8a` only
+- Upstream's self-updater is disabled so it cannot offer Metrolist builds
+
+Kotlin namespaces stay `com.metrolist.*` on purpose: keeping them means the patches stay small
+and rebase cleanly against upstream.
+
+## Status and caveats
+
+- JioSaavn's API is unofficial and unsigned by us. If it changes its token flow, playback
+  breaks until `JioSaavnApi` is updated. Search and stream URL resolution are the only parts
+  that touch it.
+- JioSaavn search results are not in your YouTube Music library, playlists, history or
+  scrobbles. They play as a queue and nothing else.
+- This is a personal build. It is shared in case it is useful, with no support promise.
+  Using it may breach JioSaavn's and YouTube Music's terms of service; you use it at your
+  own risk.
+- No APK is committed here — build it yourself, or take it from the Actions artifacts.
+
+## Licence
+
+Metrolist is GPL-3.0; so is this integration, and any build made from it must stay GPL-3.0
+with source available. Metrolist is by Mo Agamy and the Metrolist contributors; the JioSaavn
+integration approach follows
+[Metrolist-Plus](https://github.com/SamuelAdmand/Metrolist-Plus) by SamuelAdmand.

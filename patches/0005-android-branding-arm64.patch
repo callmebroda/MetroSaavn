@@ -1,0 +1,49 @@
+diff --git a/androidApp/build.gradle.kts b/androidApp/build.gradle.kts
+index 4a4ef43..79eb355 100644
+--- a/androidApp/build.gradle.kts
++++ b/androidApp/build.gradle.kts
+@@ -261,17 +261,23 @@ android {
+     }
+ 
+     defaultConfig {
+-        applicationId = "com.metrolist.music"
++        applicationId = "com.broda.metrosaavn"
+         minSdk = 24
+         targetSdk = 37
+-        versionCode = 156
++        versionCode = 1
+         versionName = appVersion
+ 
+         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+         vectorDrawables.useSupportLibrary = true
+ 
++        // MetroSaavn ships arm64 only; one ABI keeps the APK small and the native build quick.
++        ndk {
++            abiFilters += "arm64-v8a"
++        }
++
+         buildConfigField("Long", "DISCORD_APP_ID", "1447278780795064401L")
+-        buildConfigField("Boolean", "UPDATER_ENABLED", "true")
++        // Upstream's self-updater would hand out Metrolist builds, so it stays off.
++        buildConfigField("Boolean", "UPDATER_ENABLED", "false")
+         buildConfigField("String", "BUNDLED_LANGUAGE_TAGS", "\"${bundledLanguageTags.joinToString(",")}\"")
+     }
+ 
+@@ -302,7 +308,7 @@ android {
+             isMinifyEnabled = true
+             isShrinkResources = true
+             ndk.debugSymbolLevel = "FULL"
+-            manifestPlaceholders["appLabel"] = "Metrolist"
++            manifestPlaceholders["appLabel"] = "MetroSaavn"
+             proguardFiles(
+                 getDefaultProguardFile("proguard-android-optimize.txt"),
+                 "proguard-rules.pro",
+@@ -325,7 +331,7 @@ android {
+         }
+         debug {
+             applicationIdSuffix = ".debug"
+-            manifestPlaceholders["appLabel"] = "Metrolist KMP Debug"
++            manifestPlaceholders["appLabel"] = "MetroSaavn Debug"
+         }
+     }
+ 

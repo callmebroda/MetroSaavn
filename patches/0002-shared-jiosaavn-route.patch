@@ -1,0 +1,14 @@
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/Screen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/Screen.kt
+index 7d9931d..875dc12 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/Screen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/Screen.kt
+@@ -52,6 +52,9 @@ sealed class Screen : NavKey {
+         val mode: StatisticsPeriodMode = StatisticsPeriodMode.CONTINUOUS,
+     ) : Screen()
+ 
++    @Serializable
++    data object JioSaavn : Screen()
++
+     @Serializable
+     data object Recognition : Screen()
+ 

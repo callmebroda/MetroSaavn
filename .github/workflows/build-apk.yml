@@ -1,0 +1,85 @@
+name: Build MetroSaavn APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      upstream_ref:
+        description: Metrolist tag/branch/sha to build against (blank = upstream.ref)
+        required: false
+        default: ''
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout patchwork
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Accept SDK licenses and install NDK
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager --install "ndk;30.0.16248370" "cmake;3.22.1" > /dev/null
+
+      - name: Fetch upstream and apply integration
+        env:
+          REF: ${{ inputs.upstream_ref }}
+        run: |
+          chmod +x scripts/*.sh
+          if [ -n "$REF" ]; then
+            ./scripts/apply.sh "$REF"
+          else
+            ./scripts/apply.sh
+          fi
+          echo "UPSTREAM_REF=$(cat upstream.ref)" >> "$GITHUB_ENV"
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ env.UPSTREAM_REF }}-${{ hashFiles('patches/**', 'overlay/**', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ env.UPSTREAM_REF }}-
+            gradle-${{ runner.os }}-
+
+      - name: Build debug APK (arm64-v8a)
+        working-directory: .upstream
+        run: |
+          chmod +x gradlew
+          ./gradlew :androidApp:assembleDebug --no-daemon --stacktrace \
+            --max-workers="$(nproc)" \
+            "-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC -Dfile.encoding=UTF-8"
+
+      - name: Collect APK
+        run: |
+          mkdir -p dist
+          find .upstream/androidApp/build/outputs/apk/debug -name '*.apk' -exec cp {} dist/ \;
+          ls -lh dist
+          test -n "$(ls -A dist)"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MetroSaavn-${{ env.UPSTREAM_REF }}-arm64
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 30
