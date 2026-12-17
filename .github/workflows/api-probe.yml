@@ -41,3 +41,25 @@ jobs:
             --data-urlencode "ctx=web6dot0" \
             --data-urlencode "_marker=0" -o /tmp/auth.json -w "token HTTP %{http_code}\n"
           head -c 600 /tmp/auth.json; echo
+      - name: Shape of a result
+        run: |
+          python3 - <<'EOF'
+          import json
+          d = json.load(open('/tmp/search.json'))
+          r = d['results'][0]
+          print("top-level keys:", sorted(r.keys()))
+          print("more_info type:", type(r.get('more_info')).__name__)
+          mi = r.get('more_info')
+          if isinstance(mi, dict):
+              print("more_info keys:", sorted(mi.keys()))
+              print("artistMap type:", type(mi.get('artistMap')).__name__)
+              print("artistMap value:", str(mi.get('artistMap'))[:300])
+              print("music:", mi.get('music'), "| album:", mi.get('album'), "| duration:", mi.get('duration'))
+          det = json.load(open('/tmp/details.json'))
+          v = list(det.values())[0]
+          print("details more_info type:", type(v.get('more_info')).__name__)
+          if isinstance(v.get('more_info'), dict):
+              print("details more_info keys:", sorted(v['more_info'].keys()))
+              print("details artistMap type:", type(v['more_info'].get('artistMap')).__name__)
+          print("auth keys:", sorted(json.load(open('/tmp/auth.json')).keys()))
+          EOF
