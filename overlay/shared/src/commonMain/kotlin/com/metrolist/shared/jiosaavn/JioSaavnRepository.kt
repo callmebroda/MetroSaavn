@@ -30,6 +30,16 @@ class JioSaavnRepository {
     ): String? = JioSaavnApi.getStreamUrl(songId.rawJioSaavnId(), bitrate)
 
     suspend fun home(): List<JioSaavnSection> = JioSaavnApi.home()
+
+    suspend fun collection(
+        kind: CollectionKind,
+        id: String,
+    ): JioSaavnCollection? = JioSaavnApi.collection(kind, id)
+
+    suspend fun related(
+        songId: String,
+        limit: Int = 25,
+    ) = JioSaavnApi.related(songId.rawJioSaavnId(), limit)
 }
 
 internal fun JioSaavnSong.toSongItem(): SongItem {

@@ -176,6 +176,94 @@ internal object JioSaavnApi {
             emptyList()
         }
 
+    /** Songs of an album, playlist or artist top-songs page, in one shape. */
+    suspend fun collection(
+        kind: CollectionKind,
+        id: String,
+    ): JioSaavnCollection? =
+        runCatching {
+            val (call, param) =
+                when (kind) {
+                    CollectionKind.ALBUM -> "content.getAlbumDetails" to ("albumid" to id)
+                    CollectionKind.PLAYLIST -> "playlist.getDetails" to ("listid" to id)
+                    CollectionKind.ARTIST -> "artist.getArtistPageDetails" to ("artistId" to id)
+                }
+            val body =
+                client
+                    .get(BASE_URL) {
+                        parameter("__call", call)
+                        parameter(param.first, param.second)
+                        parameter("api_version", "4")
+                        parameter("_format", "json")
+                        parameter("ctx", "web6dot0")
+                        parameter("_marker", "0")
+                        header("User-Agent", USER_AGENT)
+                        header("Referer", CDN_REFERER)
+                    }.bodyAsText()
+            val root = json.parseToJsonElement(body).jsonObject
+            val songs = songsIn(root)
+            if (songs.isEmpty()) return@runCatching null
+            val title =
+                (root["title"] ?: root["name"] ?: root["listname"])
+                    ?.jsonPrimitive
+                    ?.contentOrNull
+                    ?.takeIf { it.isNotBlank() }
+                    ?: kind.name.lowercase().replaceFirstChar { it.uppercase() }
+            JioSaavnCollection(title = title, songs = songs.map { it.toSongItem() })
+        }.getOrElse {
+            Logger.e(TAG, "collection ${kind.name} failed for $id", it)
+            null
+        }
+
+    /** JioSaavn's own "similar songs" feed, used to build a radio queue. */
+    suspend fun related(
+        songId: String,
+        limit: Int = 25,
+    ): List<com.metrolist.shared.model.SongItem> =
+        runCatching {
+            val body =
+                client
+                    .get(BASE_URL) {
+                        parameter("__call", "song.getRelatedSongs")
+                        parameter("pid", songId)
+                        parameter("api_version", "4")
+                        parameter("_format", "json")
+                        parameter("ctx", "web6dot0")
+                        parameter("_marker", "0")
+                        header("User-Agent", USER_AGENT)
+                        header("Referer", CDN_REFERER)
+                    }.bodyAsText()
+            songsIn(json.parseToJsonElement(body).jsonObject).take(limit).map { it.toSongItem() }
+        }.getOrElse {
+            Logger.e(TAG, "related failed for $songId", it)
+            emptyList()
+        }
+
+    /** Every song object found in a payload, whatever key it sits under. */
+    private fun songsIn(root: JsonObject): List<JioSaavnSong> =
+        buildList {
+            fun scan(element: kotlinx.serialization.json.JsonElement) {
+                when (element) {
+                    is JsonArray ->
+                        element.forEach { child ->
+                            val obj = child as? JsonObject
+                            if (obj != null) {
+                                val song = runCatching { json.decodeFromJsonElement<JioSaavnSong>(obj) }.getOrNull()
+                                if (song != null && song.type == "song" && song.id.isNotBlank()) {
+                                    add(song)
+                                } else {
+                                    scan(obj)
+                                }
+                            }
+                        }
+
+                    is JsonObject -> element.values.forEach(::scan)
+                    else -> Unit
+                }
+            }
+            root.values.forEach(::scan)
+        }.distinctBy { it.id }
+
     private fun sectionTitle(key: String): String =
         when (key) {
             "new_trending" -> "Trending now"
@@ -192,3 +280,11 @@ internal object JioSaavnApi {
     private fun normalizeCdnUrl(url: String): String =
         if (url.contains("_web")) url.replaceFirst("web", "aac") else url
 }
+
+enum class CollectionKind { ALBUM, PLAYLIST, ARTIST }
+
+/** An album, playlist or artist page: a title and its songs. */
+data class JioSaavnCollection(
+    val title: String,
+    val songs: List<com.metrolist.shared.model.SongItem>,
+)
