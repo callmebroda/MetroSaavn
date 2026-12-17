@@ -11,126 +11,79 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Search
+      - name: Probe JioSaavn
         run: |
+          set -uo pipefail
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-          URL="https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&api_version=4&ctx=android&q=kesariya&n=3&p=1"
-          echo "== HTTP status =="
-          curl -s -o /tmp/search.json -w "%{http_code}\n" -A "$UA" "$URL"
-          echo "== first 1200 chars =="
-          head -c 1200 /tmp/search.json; echo
-          echo "== has results key? =="
-          grep -o '"results"' /tmp/search.json | head -1
-          echo "== first song id =="
-          python3 -c "import json;d=json.load(open('/tmp/search.json'));print(d['results'][0]['id'])" 2>&1 | head -2
-      - name: Details + token
-        run: |
-          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-          ID=$(python3 -c "import json;print(json.load(open('/tmp/search.json'))['results'][0]['id'])")
-          echo "song id: $ID"
-          curl -s -A "$UA" "https://www.jiosaavn.com/api.php?__call=song.getDetails&cc=in&_marker=0&_format=json&api_version=4&ctx=android&pids=$ID" -o /tmp/details.json -w "details HTTP %{http_code}\n"
-          head -c 900 /tmp/details.json; echo
-          ENC=$(python3 -c "import json;d=json.load(open('/tmp/details.json'));v=list(d.values())[0];print(v['more_info']['encrypted_media_url'])" 2>&1)
-          echo "encrypted_media_url: $ENC"
-          curl -s -A "$UA" -G "https://www.jiosaavn.com/api.php" \
-            --data-urlencode "__call=song.generateAuthToken" \
-            --data-urlencode "url=$ENC" \
-            --data-urlencode "bitrate=320" \
-            --data-urlencode "api_version=4" \
-            --data-urlencode "_format=json" \
-            --data-urlencode "ctx=web6dot0" \
-            --data-urlencode "_marker=0" -o /tmp/auth.json -w "token HTTP %{http_code}\n"
-          head -c 600 /tmp/auth.json; echo
-      - name: Shape of a result
-        run: |
-          python3 - <<'EOF'
+          API="https://www.jiosaavn.com/api.php"
+          R=report.txt
+          : > "$R"
+          say() { echo "$@" | tee -a "$R"; }
+
+          say "=== search"
+          curl -s -A "$UA" "$API?__call=search.getResults&_format=json&_marker=0&api_version=4&ctx=android&q=kesariya&n=3&p=1" -o search.json
+          python3 - <<'EOF' | tee -a report.txt
           import json
-          d = json.load(open('/tmp/search.json'))
+          d = json.load(open('search.json'))
           r = d['results'][0]
-          print("top-level keys:", sorted(r.keys()))
-          print("more_info type:", type(r.get('more_info')).__name__)
-          mi = r.get('more_info')
-          if isinstance(mi, dict):
-              print("more_info keys:", sorted(mi.keys()))
-              print("artistMap type:", type(mi.get('artistMap')).__name__)
-              print("artistMap value:", str(mi.get('artistMap'))[:300])
-              print("music:", mi.get('music'), "| album:", mi.get('album'), "| duration:", mi.get('duration'))
-          det = json.load(open('/tmp/details.json'))
-          v = list(det.values())[0]
-          print("details more_info type:", type(v.get('more_info')).__name__)
-          if isinstance(v.get('more_info'), dict):
-              print("details more_info keys:", sorted(v['more_info'].keys()))
-              print("details artistMap type:", type(v['more_info'].get('artistMap')).__name__)
-          print("auth keys:", sorted(json.load(open('/tmp/auth.json')).keys()))
+          print("id:", r['id'], "| title:", r['title'])
+          mi = r['more_info']
+          print("keys:", sorted(mi.keys()))
+          print("has_lyrics:", mi.get('has_lyrics'), "lyrics_id:", repr(mi.get('lyrics_id')), "snippet:", (mi.get('lyrics_snippet') or '')[:40])
           EOF
-      - name: CDN fetch test
-        run: |
-          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-          URL=$(python3 -c "import json;print(json.load(open('/tmp/auth.json'))['auth_url'])")
-          echo "url host: $(echo "$URL" | cut -d/ -f3)"
-          echo "--- plain UA ---"
-          curl -s -o /tmp/a.bin -D /tmp/a.hdr -w "status=%{http_code} type=%{content_type} size=%{size_download}\n" -A "$UA" -r 0-200000 "$URL"
-          echo "--- UA + Referer ---"
-          curl -s -o /tmp/b.bin -D /tmp/b.hdr -w "status=%{http_code} type=%{content_type} size=%{size_download}\n" -A "$UA" -e "https://www.jiosaavn.com/" -r 0-200000 "$URL"
-          head -5 /tmp/a.hdr
-          echo "--- range supported? ---"
-          grep -i "accept-ranges\|content-range" /tmp/a.hdr | head -3
-      - name: Home API candidates
-        run: |
-          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-          for call in content.getBrowseModules webapi.getLaunchData content.getHomepageData page.getHomepageData; do
-            echo "=== $call"
-            curl -s -A "$UA" -e "https://www.jiosaavn.com/" \
-              "https://www.jiosaavn.com/api.php?__call=$call&_format=json&_marker=0&api_version=4&ctx=android&cc=in" \
-              -o /tmp/home.json -w "status=%{http_code} bytes=%{size_download}\n"
-            head -c 400 /tmp/home.json; echo
-          done
-      - name: Home shapes and quality ladder
-        run: |
-          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-          for call in content.getHomepageData webapi.getLaunchData; do
-            curl -s -A "$UA" -e "https://www.jiosaavn.com/" \
-              "https://www.jiosaavn.com/api.php?__call=$call&_format=json&_marker=0&api_version=4&ctx=android&cc=in" -o /tmp/h.json
-            echo "=== $call"
-            python3 - <<'EOF'
+
+          ID=$(python3 -c "import json;print(json.load(open('search.json'))['results'][0]['id'])")
+          say "=== details for $ID"
+          curl -s -A "$UA" "$API?__call=song.getDetails&cc=in&_marker=0&_format=json&api_version=4&ctx=android&pids=$ID" -o details.json
+          python3 - <<'EOF' | tee -a report.txt
           import json
-          d = json.load(open('/tmp/h.json'))
-          for k, v in d.items():
-              if isinstance(v, list) and v:
-                  first = v[0]
-                  print(f"  {k}: {len(v)} items, type={first.get('type') if isinstance(first, dict) else type(first).__name__}, keys={sorted(list(first.keys()))[:8] if isinstance(first, dict) else '-'}")
-              else:
-                  print(f"  {k}: {type(v).__name__}")
+          d = json.load(open('details.json'))
+          mi = list(d.values())[0]['more_info']
+          print("has_lyrics:", mi.get('has_lyrics'), "lyrics_id:", repr(mi.get('lyrics_id')), "snippet:", (mi.get('lyrics_snippet') or '')[:40])
+          open('enc.txt','w').write(mi['encrypted_media_url'])
           EOF
-          done
-          echo "=== quality ladder"
-          ENC=$(python3 -c "import json;d=json.load(open('/tmp/details.json'));v=list(d.values())[0];print(v['more_info']['encrypted_media_url'])")
-          for br in 320 160 96; do
-            curl -s -A "$UA" -G "https://www.jiosaavn.com/api.php" \
-              --data-urlencode "__call=song.generateAuthToken" --data-urlencode "url=$ENC" \
-              --data-urlencode "bitrate=$br" --data-urlencode "api_version=4" --data-urlencode "_format=json" \
-              --data-urlencode "ctx=web6dot0" --data-urlencode "_marker=0" -o /tmp/q.json -w "bitrate=$br http=%{http_code} " 
-            python3 -c "import json;u=json.load(open('/tmp/q.json')).get('auth_url','');print('file=',u.split('?')[0].rsplit('/',1)[-1])"
-          done
-      - name: Lyrics endpoints
-        run: |
-          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-          LID=$(python3 -c "import json;d=json.load(open('/tmp/details.json'));v=list(d.values())[0];mi=v.get('more_info',{});print(mi.get('lyrics_id',''))")
-          echo "lyrics_id in details: '${LID}'"
-          echo "=== lyrics.getLyrics with that id"
-          curl -s -A "$UA" -e "https://www.jiosaavn.com/" \
-            "https://www.jiosaavn.com/api.php?__call=lyrics.getLyrics&lyrics_id=$LID&ctx=web6dot0&api_version=4&_format=json&_marker=0" \
-            -w "\nhttp=%{http_code} bytes=%{size_download}\n" | head -c 700
-          echo
-          echo "=== song.getLyrics by title/artist"
-          curl -s -A "$UA" -e "https://www.jiosaavn.com/" -G "https://www.jiosaavn.com/api.php" \
+
+          say "=== lyrics.getLyrics (by lyrics_id)"
+          LID=$(python3 -c "import json;d=json.load(open('details.json'));print(list(d.values())[0]['more_info'].get('lyrics_id') or '')")
+          curl -s -A "$UA" -e "https://www.jiosaavn.com/" "$API?__call=lyrics.getLyrics&lyrics_id=$LID&ctx=web6dot0&api_version=4&_format=json&_marker=0" -w "\nhttp=%{http_code} bytes=%{size_download}\n" | head -c 600 | tee -a "$R"
+          echo | tee -a "$R"
+
+          say "=== song.getLyrics (by title/artist)"
+          curl -s -A "$UA" -e "https://www.jiosaavn.com/" -G "$API" \
             --data-urlencode "__call=song.getLyrics" --data-urlencode "api_version=4" \
             --data-urlencode "_format=json" --data-urlencode "ctx=web6dot0" --data-urlencode "_marker=0" \
             --data-urlencode "title=Kesariya" --data-urlencode "artist=Arijit Singh" \
-            -w "\nhttp=%{http_code} bytes=%{size_download}\n" | head -c 700
-          echo
-          echo "=== song.getDetails lyrics_id probe (second song)"
-          ID2=$(python3 -c "import json;print(json.load(open('/tmp/search.json'))['results'][1]['id'])")
-          curl -s -A "$UA" -e "https://www.jiosaavn.com/" \
-            "https://www.jiosaavn.com/api.php?__call=song.getDetails&cc=in&_marker=0&_format=json&api_version=4&ctx=android&pids=$ID2" \
-            | python3 -c "import json,sys;d=json.load(sys.stdin);v=list(d.values())[0];mi=v['more_info'];print('has_lyrics=',mi.get('has_lyrics'),'lyrics_id=',mi.get('lyrics_id'),'snippet=',(mi.get('lyrics_snippet') or '')[:60])"
+            -w "\nhttp=%{http_code} bytes=%{size_download}\n" | head -c 600 | tee -a "$R"
+          echo | tee -a "$R"
+
+          say "=== stream url + cdn headers"
+          ENC=$(cat enc.txt)
+          curl -s -A "$UA" -G "$API" \
+            --data-urlencode "__call=song.generateAuthToken" --data-urlencode "url=$ENC" \
+            --data-urlencode "bitrate=320" --data-urlencode "api_version=4" --data-urlencode "_format=json" \
+            --data-urlencode "ctx=web6dot0" --data-urlencode "_marker=0" -o auth.json
+          URL=$(python3 -c "import json;print(json.load(open('auth.json')).get('auth_url',''))")
+          say "auth_url file: $(echo "$URL" | cut -d'?' -f1 | rev | cut -d/ -f1 | rev)"
+          curl -s -o /dev/null -A "$UA" -r 0-1000 -w "no-referer: %{http_code}\n" "$URL" | tee -a "$R"
+          curl -s -o /dev/null -A "$UA" -e "https://www.jiosaavn.com/" -r 0-1000 -w "with-referer: %{http_code}\n" "$URL" | tee -a "$R"
+
+          say "=== home keys"
+          curl -s -A "$UA" -e "https://www.jiosaavn.com/" "$API?__call=webapi.getLaunchData&_format=json&_marker=0&api_version=4&ctx=android&cc=in" -o home.json
+          python3 - <<'EOF' | tee -a report.txt
+          import json
+          d = json.load(open('home.json'))
+          for k, v in d.items():
+              if isinstance(v, list) and v:
+                  first = v[0]
+                  types = {i.get('type') for i in v if isinstance(i, dict)}
+                  print(f"{k}: {len(v)} items types={sorted(t for t in types if t)}")
+              else:
+                  print(f"{k}: {type(v).__name__}")
+          EOF
+
+      - name: Upload report
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-probe-report
+          path: report.txt
+          if-no-files-found: error
