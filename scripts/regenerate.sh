@@ -34,6 +34,7 @@ declare -A PATCHES=(
     ["shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt"]="0014-shared-player-share.patch"
     ["shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileItemMenu.kt"]="0015-shared-mobile-menu-share.patch"
     ["androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LibraryScreen.kt"]="0016-android-library-share.patch"
+    ["shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/SearchScreen.kt"]="0017-shared-search-source-slot.patch"
 )
 
 cd "$WORK"

@@ -98,6 +98,8 @@ check "shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt" "
 check "androidApp/src/main/kotlin/com/metrolist/android/ui/menu/SongMenu.kt" "isJioSaavnSongId"
 check "shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SettingsOrdering.kt" "\"sources\""
 check "shared/src/commonMain/kotlin/com/metrolist/shared/utils/ShareUrls.kt" "isJioSaavnSongId"
+check "shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/SearchScreen.kt" "sourceSelector"
+check "shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt" "searchSource"
 
 if [ "$KEEP_FULL" != "1" ]; then
     for removed in desktopApp iosApp aur flatpak packaging docs fastlane; do

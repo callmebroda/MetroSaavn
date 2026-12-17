@@ -12,6 +12,8 @@ import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SearchSummary
 import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.SEARCH_SOURCE_JIOSAAVN
+import com.metrolist.shared.settings.SEARCH_SOURCE_YTM
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.withTimeoutOrNull
@@ -62,28 +64,36 @@ object JioSaavnSearch {
     }
 }
 
-/** Appends a JioSaavn section to the top-results page shown before any filter is picked. */
+/**
+ * Merges JioSaavn into the top-results page according to the selected search source:
+ * "all" appends a JioSaavn section, "jiosaavn" replaces the page with it, "ytm" leaves it alone.
+ */
 suspend fun SearchSummaryPage.withJioSaavn(query: String): SearchSummaryPage {
+    if (Settings.shared.searchSource == SEARCH_SOURCE_YTM) return this
     val songs = JioSaavnSearch.songs(query)
     if (songs.isEmpty()) return this
 
+    val jioSaavnOnly = Settings.shared.searchSource == SEARCH_SOURCE_JIOSAAVN
     val alreadyShown = summaries.flatMap { it.items }.filterIsInstance<SongItem>().mapTo(mutableSetOf()) { it.id }
     val fresh = songs.filterNot { it.id in alreadyShown }
     if (fresh.isEmpty()) return this
 
-    return copy(summaries = summaries + SearchSummary(title = JioSaavnSearch.SECTION_TITLE, items = fresh))
+    val section = SearchSummary(title = JioSaavnSearch.SECTION_TITLE, items = fresh)
+    return if (jioSaavnOnly) copy(summaries = listOf(section)) else copy(summaries = summaries + section)
 }
 
-/** Appends JioSaavn songs to the Songs filter, keeping the page's continuation for YouTube paging. */
+/** Merges JioSaavn songs into the Songs filter, keeping the page's continuation for YouTube paging. */
 suspend fun SearchResultPage.withJioSaavn(query: String): SearchResultPage {
+    if (Settings.shared.searchSource == SEARCH_SOURCE_YTM) return this
     val songs = JioSaavnSearch.songs(query)
     if (songs.isEmpty()) return this
 
+    val jioSaavnOnly = Settings.shared.searchSource == SEARCH_SOURCE_JIOSAAVN
     val alreadyShown = items.filterIsInstance<SongItem>().mapTo(mutableSetOf()) { it.id }
     val fresh = songs.filterNot { it.id in alreadyShown }
     if (fresh.isEmpty()) return this
 
-    return copy(items = items + fresh)
+    return if (jioSaavnOnly) copy(items = fresh, continuation = null) else copy(items = items + fresh)
 }
 
 /** Share link for a JioSaavn row; the perma URL is carried in [SongItem.endpointParams]. */

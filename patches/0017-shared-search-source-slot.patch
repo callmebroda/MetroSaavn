@@ -1,0 +1,24 @@
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/SearchScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/SearchScreen.kt
+index ea1caec..7cf8e98 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/SearchScreen.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/SearchScreen.kt
+@@ -132,6 +132,7 @@ fun SearchScreen(
+     showSearchBar: Boolean = true,
+     searchBarEndPadding: Dp = 0.dp,
+     onAlbumPlay: ((AlbumItem) -> Unit)? = null,
++    sourceSelector: @Composable () -> Unit = {},
+ ) {
+     val query = uiState.query
+     val isQuerySubmitted = uiState.isQuerySubmitted
+@@ -179,6 +180,11 @@ fun SearchScreen(
+                     }
+                 }
+ 
++                // MetroSaavn: music-source chips (All / YouTube Music / JioSaavn).
++                Box(modifier = if (isWide) Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth() else Modifier.fillMaxWidth()) {
++                    sourceSelector()
++                }
++
+                 SearchContent(
+                     uiState = uiState,
+                     text = text.contentText,

@@ -1,13 +1,24 @@
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
-index 110d335..96fc9ee 100644
+index 110d335..48b7d5b 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
-@@ -637,6 +637,8 @@ class Settings(
+@@ -637,6 +637,10 @@ class Settings(
  
      var pauseListenHistory by preference(false)
      var pauseSearchHistory by preference(false)
-+    // MetroSaavn: merge JioSaavn songs into YouTube Music search results.
++    // MetroSaavn: JioSaavn as a second music source.
++    // jioSaavnSearch = the source is available at all; searchSource = which source(s) a search uses.
 +    var jioSaavnSearch by preference(true)
++    var searchSource by preference(SEARCH_SOURCE_ALL)
      var hideRecentSearches by preference(HideRecentSearchesKey, false)
      var searchHistory by preference("")
      var recentPlayedSearchSongsJson by preference(RecentPlayedSearchSongsJsonKey, "")
+@@ -1606,3 +1610,8 @@ private fun legacyValue(
+     }
+ 
+ private fun legacyBoolean(value: Any): Boolean? = value as? Boolean ?: (value as? String)?.toBooleanStrictOrNull()
++
++/** Values for [Settings.searchSource]: all sources, YouTube Music only, or JioSaavn only. */
++const val SEARCH_SOURCE_ALL = "all"
++const val SEARCH_SOURCE_YTM = "ytm"
++const val SEARCH_SOURCE_JIOSAAVN = "jiosaavn"
