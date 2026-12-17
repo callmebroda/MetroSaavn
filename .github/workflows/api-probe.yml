@@ -87,3 +87,81 @@ jobs:
           name: api-probe-report
           path: report.txt
           if-no-files-found: error
+      - name: Feature endpoints
+        run: |
+          set -uo pipefail
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+          API="https://www.jiosaavn.com/api.php"
+          R=report.txt
+          say() { echo "$@" | tee -a "$R"; }
+          get() { curl -s -A "$UA" -e "https://www.jiosaavn.com/" "$1" -o "$2"; }
+
+          SONG=$(python3 -c "import json;print(json.load(open('search.json'))['results'][0]['id'])")
+          ALBUM=$(python3 -c "import json;d=json.load(open('search.json'));print(d['results'][0]['more_info'].get('album_id',''))")
+
+          say "=== song.getRelatedSongs ($SONG)"
+          get "$API?__call=song.getRelatedSongs&pid=$SONG&api_version=4&_format=json&ctx=web6dot0&_marker=0" rel.json
+          python3 - <<'EOF' | tee -a report.txt
+          import json
+          try:
+              d = json.load(open('rel.json'))
+              print("keys:", sorted(d.keys())[:8])
+              for k, v in d.items():
+                  if isinstance(v, list) and v:
+                      print(f"  {k}: {len(v)} types={sorted({i.get('type') for i in v if isinstance(i, dict)})}")
+          except Exception as e:
+              print("parse failed:", e, open('rel.json').read()[:200])
+          EOF
+
+          say "=== content.getAlbumDetails ($ALBUM)"
+          get "$API?__call=content.getAlbumDetails&albumid=$ALBUM&api_version=4&_format=json&ctx=web6dot0&_marker=0" album.json
+          python3 - <<'EOF' | tee -a report.txt
+          import json
+          try:
+              d = json.load(open('album.json'))
+              print("keys:", sorted(d.keys())[:12])
+              print("title:", d.get('title'), "| songs:", len(d.get('songs') or []))
+          except Exception as e:
+              print("parse failed:", e, open('album.json').read()[:200])
+          EOF
+
+          say "=== artist page (from search result artistMap)"
+          AID=$(python3 -c "import json;d=json.load(open('search.json'));print(d['results'][0]['more_info']['artistMap']['primary_artists'][0]['id'])")
+          get "$API?__call=artist.getArtistPageDetails&artistId=$AID&api_version=4&_format=json&ctx=web6dot0&_marker=0" artist.json
+          python3 - <<'EOF' | tee -a report.txt
+          import json
+          try:
+              d = json.load(open('artist.json'))
+              print("keys:", sorted(d.keys())[:12])
+              print("name:", d.get('name'), "| topSongs:", len(d.get('topSongs') or []))
+          except Exception as e:
+              print("parse failed:", e, open('artist.json').read()[:200])
+          EOF
+
+          say "=== playlist.getDetails (first chart playlist)"
+          PID=$(python3 -c "import json;d=json.load(open('home.json'));print(d['charts'][0]['id'])")
+          get "$API?__call=playlist.getDetails&listid=$PID&api_version=4&_format=json&ctx=web6dot0&_marker=0" pl.json
+          python3 - <<'EOF' | tee -a report.txt
+          import json
+          try:
+              d = json.load(open('pl.json'))
+              print("keys:", sorted(d.keys())[:12])
+              print("title:", d.get('title'), "| songs:", len(d.get('songs') or []))
+          except Exception as e:
+              print("parse failed:", e, open('pl.json').read()[:200])
+          EOF
+
+          say "=== station / radio"
+          get "$API?__call=webradio.getSong&stationid=Drivetime%20Dhun&k=10&api_version=4&_format=json&ctx=web6dot0&_marker=0" station.json
+          head -c 200 station.json | tee -a "$R"; echo | tee -a "$R"
+
+          say "=== modules (language browse)"
+          get "$API?__call=content.getBrowseModules&_format=json&_marker=0&api_version=4&ctx=web6dot0&cc=in" mod.json
+          python3 - <<'EOF' | tee -a report.txt
+          import json
+          try:
+              d = json.load(open('mod.json'))
+              print("keys:", sorted(d.keys())[:15])
+          except Exception as e:
+              print("parse failed:", e, open('mod.json').read()[:200])
+          EOF
