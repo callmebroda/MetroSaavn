@@ -1,8 +1,16 @@
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
-index 0afeadb..517711d 100644
+index 0afeadb..3100182 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
-@@ -133,6 +133,8 @@ import com.metrolist.shared.ui.navigation.PredictiveNavigationContent
+@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.widthIn
+ import androidx.compose.foundation.layout.windowInsetsPadding
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.ExperimentalMaterial3Api
++import androidx.compose.material3.ExtendedFloatingActionButton
+ import androidx.compose.material3.FloatingActionButton
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+@@ -133,6 +134,8 @@ import com.metrolist.shared.ui.navigation.PredictiveNavigationContent
  import com.metrolist.shared.ui.navigation.Screen
  import com.metrolist.shared.ui.screens.SearchScreen
  import com.metrolist.shared.ui.screens.searchScreenText
@@ -11,7 +19,7 @@ index 0afeadb..517711d 100644
  import com.metrolist.shared.utils.ShareUrls
  import com.metrolist.shared.utils.parseYouTubeStartPositionMs
  import com.metrolist.shared.utils.parseYouTubeUrl
-@@ -591,6 +593,34 @@ fun SearchScreen(
+@@ -591,6 +594,30 @@ fun SearchScreen(
                      )
                  }
              }
@@ -28,25 +36,21 @@ index 0afeadb..517711d 100644
 +                            bottom = maxOf(imeBottomInset, floatingActionsBottomInset.value) + 84.dp,
 +                        ),
 +            ) {
-+                FloatingActionButton(
++                ExtendedFloatingActionButton(
 +                    onClick = {
 +                        dismissKeyboardAndFocus()
 +                        navigator.navigate(Screen.JioSaavn)
 +                    },
-+                    shape = RoundedCornerShape(12.dp),
++                    icon = { Icon(MetrolistIcons.Outlined.MusicNote, contentDescription = null) },
++                    text = { Text("JioSaavn") },
 +                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
 +                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-+                ) {
-+                    Icon(
-+                        imageVector = MetrolistIcons.Outlined.MusicNote,
-+                        contentDescription = "JioSaavn",
-+                    )
-+                }
++                )
 +            }
          }
      }
  
-@@ -608,7 +638,7 @@ fun SearchScreen(
+@@ -608,7 +635,7 @@ fun SearchScreen(
                  val shareIntent =
                      Intent(Intent.ACTION_SEND).apply {
                          type = "text/plain"
