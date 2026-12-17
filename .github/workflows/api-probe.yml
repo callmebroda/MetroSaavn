@@ -1,0 +1,40 @@
+name: JioSaavn API probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Search
+        run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+          URL="https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&api_version=4&ctx=android&q=kesariya&n=3&p=1"
+          echo "== HTTP status =="
+          curl -s -o /tmp/search.json -w "%{http_code}\n" -A "$UA" "$URL"
+          echo "== first 1200 chars =="
+          head -c 1200 /tmp/search.json; echo
+          echo "== has results key? =="
+          grep -o '"results"' /tmp/search.json | head -1
+          echo "== first song id =="
+          python3 -c "import json;d=json.load(open('/tmp/search.json'));print(d['results'][0]['id'])" 2>&1 | head -2
+      - name: Details + token
+        run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+          ID=$(python3 -c "import json;print(json.load(open('/tmp/search.json'))['results'][0]['id'])")
+          echo "song id: $ID"
+          curl -s -A "$UA" "https://www.jiosaavn.com/api.php?__call=song.getDetails&cc=in&_marker=0&_format=json&api_version=4&ctx=android&pids=$ID" -o /tmp/details.json -w "details HTTP %{http_code}\n"
+          head -c 900 /tmp/details.json; echo
+          ENC=$(python3 -c "import json;d=json.load(open('/tmp/details.json'));v=list(d.values())[0];print(v['more_info']['encrypted_media_url'])" 2>&1)
+          echo "encrypted_media_url: $ENC"
+          curl -s -A "$UA" -G "https://www.jiosaavn.com/api.php" \
+            --data-urlencode "__call=song.generateAuthToken" \
+            --data-urlencode "url=$ENC" \
+            --data-urlencode "bitrate=320" \
+            --data-urlencode "api_version=4" \
+            --data-urlencode "_format=json" \
+            --data-urlencode "ctx=web6dot0" \
+            --data-urlencode "_marker=0" -o /tmp/auth.json -w "token HTTP %{http_code}\n"
+          head -c 600 /tmp/auth.json; echo
