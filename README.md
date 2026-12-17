@@ -9,7 +9,8 @@ This repository contains **no Metrolist source**. It holds only the JioSaavn int
 ```
 overlay/     new files, copied into the checkout (never conflict on sync)
 patches/     edits to upstream files, one concern per patch
-scripts/     apply.sh fetches upstream and layers the integration on top
+scripts/     apply.sh fetches upstream and layers the integration on top,
+             then prune.sh trims the checkout to the Android build
 upstream.ref the Metrolist tag this build tracks
 ```
 
@@ -34,6 +35,20 @@ tag/branch/sha as the `upstream_ref` input to try a newer Metrolist without touc
 Requirements: JDK 21, Android SDK with NDK `30.0.16248370` and CMake `3.22.1` (the workflow
 installs these).
 
+## Android-only checkout
+
+`apply.sh` runs `scripts/prune.sh` after patching, which deletes what an Android build never
+touches: `desktopApp/`, `iosApp/`, `metro-wv2-helper/`, `aur/`, `flatpak/`, `packaging/`,
+`docs/`, `fastlane/`, `skills/`, `.githooks/`, upstream's `.github/`, and the Nix/Make/agent
+docs. `settings.gradle.kts` loses `include(":desktopApp")` through patch `0006`, so the two
+stay in step.
+
+Kept because the build reads them: `metroproto` and `listenTogetherProto` (used by `shared`),
+`opusDecoder` (used by `androidApp`), `scripts/` (referenced from `shared/build.gradle.kts`).
+
+`prune.sh` fails if any Gradle script still points at a removed module. To build the full
+upstream tree instead, pass `--keep-full` (or set `KEEP_FULL=1`).
+
 ## What the integration does
 
 | Piece | Where | Purpose |
@@ -43,6 +58,7 @@ installs these).
 | `JioSaavnStreamResolver` | same | Decorates Metrolist's `StreamResolver`: `jiosaavn:` ids resolve from JioSaavn, everything else falls through to YouTube untouched |
 | `JioSaavnScreen` | `overlay/.../ui/screens/` | Search screen: query, results, tap to play |
 | DI + route + entry point | `patches/` | Binds the resolver in Koin, adds the `Screen.JioSaavn` route and a music-note button on the Search screen |
+| `0006-android-only-modules` | `patches/` | Drops the desktop app module so the checkout can be pruned to Android |
 
 Playback quality is always the highest JioSaavn serves (320 kbps). There is no download
 support, by design.

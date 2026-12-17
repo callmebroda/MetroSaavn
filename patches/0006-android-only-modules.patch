@@ -1,0 +1,10 @@
+diff --git a/settings.gradle.kts b/settings.gradle.kts
+index 9052ac9..e577c8d 100644
+--- a/settings.gradle.kts
++++ b/settings.gradle.kts
+@@ -63,4 +63,4 @@ include(":shared")
+ include(":listenTogetherProto")
+ include(":opusDecoder")
+ include(":androidApp")
+-include(":desktopApp")
++// MetroSaavn: Android-only build, the desktop app module is not part of this checkout.

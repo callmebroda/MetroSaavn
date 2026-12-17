@@ -23,6 +23,7 @@ declare -A PATCHES=(
     ["androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt"]="0003-android-route-entry.patch"
     ["androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt"]="0004-android-search-fab.patch"
     ["androidApp/build.gradle.kts"]="0005-android-branding-arm64.patch"
+    ["settings.gradle.kts"]="0006-android-only-modules.patch"
 )
 
 cd "$WORK"

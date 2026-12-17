@@ -14,6 +14,13 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 UPSTREAM_URL="${UPSTREAM_URL:-https://github.com/MetrolistGroup/Metrolist.git}"
+
+KEEP_FULL="${KEEP_FULL:-0}"
+if [ "${1:-}" = "--keep-full" ]; then
+    KEEP_FULL=1
+    shift
+fi
+
 REF="${1:-$(tr -d '[:space:]' < "$REPO_ROOT/upstream.ref")}"
 TARGET="${2:-$REPO_ROOT/.upstream}"
 
@@ -62,6 +69,13 @@ EOF
     exit 1
 fi
 
+if [ "$KEEP_FULL" = "1" ]; then
+    echo "==> skipping prune (--keep-full)"
+else
+    echo "==> pruning checkout to the Android build"
+    bash "$REPO_ROOT/scripts/prune.sh" "$TARGET"
+fi
+
 echo "==> verifying integration points"
 fail=0
 check() {
@@ -77,6 +91,17 @@ check "shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/Screen.kt
 check "androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt" "Screen.JioSaavn"
 check "androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt" "Screen.JioSaavn"
 check "androidApp/build.gradle.kts" "com.broda.metrosaavn"
+check "androidApp/build.gradle.kts" "arm64-v8a"
+
+if [ "$KEEP_FULL" != "1" ]; then
+    for removed in desktopApp iosApp aur flatpak packaging docs fastlane; do
+        if [ -e "$TARGET/$removed" ]; then
+            echo "    STILL PRESENT $removed" >&2
+            fail=1
+        fi
+    done
+    echo "    ok      checkout pruned to the Android build"
+fi
 
 if [ "$fail" -ne 0 ]; then
     echo "Integration verification failed." >&2
