@@ -1,0 +1,65 @@
+/**
+ * MetroSaavn - JioSaavn streaming support for Metrolist
+ * Licensed under GPL-3.0 | See git history for contributors
+ *
+ * Merges JioSaavn songs into Metrolist's own search results, so a search in the app
+ * returns both sources in one list and each row is badged with where it came from.
+ */
+
+package com.metrolist.shared.jiosaavn
+
+import com.metrolist.shared.model.SearchResultPage
+import com.metrolist.shared.model.SearchSummary
+import com.metrolist.shared.model.SearchSummaryPage
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.utils.Logger
+
+object JioSaavnSearch {
+    const val SECTION_TITLE: String = "JioSaavn"
+
+    private const val TAG = "JioSaavnSearch"
+    private const val RESULT_LIMIT = 20
+
+    private val repository = JioSaavnRepository()
+
+    val isEnabled: Boolean get() = Settings.shared.jioSaavnSearch
+
+    suspend fun songs(query: String): List<SongItem> {
+        if (!isEnabled || query.isBlank()) return emptyList()
+        return runCatching { repository.searchSongs(query, RESULT_LIMIT) }
+            .onFailure { Logger.w(TAG, "search failed for '$query'", it) }
+            .getOrDefault(emptyList())
+    }
+}
+
+/** Appends a JioSaavn section to the top-results page shown before any filter is picked. */
+suspend fun SearchSummaryPage.withJioSaavn(query: String): SearchSummaryPage {
+    val songs = JioSaavnSearch.songs(query)
+    if (songs.isEmpty()) return this
+
+    val alreadyShown = summaries.flatMap { it.items }.filterIsInstance<SongItem>().mapTo(mutableSetOf()) { it.id }
+    val fresh = songs.filterNot { it.id in alreadyShown }
+    if (fresh.isEmpty()) return this
+
+    return copy(summaries = summaries + SearchSummary(title = JioSaavnSearch.SECTION_TITLE, items = fresh))
+}
+
+/** Appends JioSaavn songs to the Songs filter, keeping the page's continuation for YouTube paging. */
+suspend fun SearchResultPage.withJioSaavn(query: String): SearchResultPage {
+    val songs = JioSaavnSearch.songs(query)
+    if (songs.isEmpty()) return this
+
+    val alreadyShown = items.filterIsInstance<SongItem>().mapTo(mutableSetOf()) { it.id }
+    val fresh = songs.filterNot { it.id in alreadyShown }
+    if (fresh.isEmpty()) return this
+
+    return copy(items = items + fresh)
+}
+
+/** Share link for a JioSaavn row; the perma URL is carried in [SongItem.endpointParams]. */
+fun SongItem.jioSaavnShareUrl(): String {
+    endpointParams?.takeIf { it.startsWith("https://") }?.let { return it }
+    val encoded = title.replace("%", "%25").replace(" ", "%20").replace("#", "%23").replace("&", "%26")
+    return "https://www.jiosaavn.com/search/$encoded"
+}

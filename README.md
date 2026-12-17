@@ -56,12 +56,35 @@ upstream tree instead, pass `--keep-full` (or set `KEEP_FULL=1`).
 | `JioSaavnApi` | `overlay/.../jiosaavn/` | Search, song details, signed CDN URL via `song.generateAuthToken` at 320 kbps |
 | `JioSaavnRepository` | same | Maps JioSaavn songs to Metrolist `SongItem`s, ids prefixed `jiosaavn:` |
 | `JioSaavnStreamResolver` | same | Decorates Metrolist's `StreamResolver`: `jiosaavn:` ids resolve from JioSaavn, everything else falls through to YouTube untouched |
-| `JioSaavnScreen` | `overlay/.../ui/screens/` | Search screen: query, results, tap to play |
+| `JioSaavnSearch` | same | Merges JioSaavn songs into Metrolist's own search pages, so both sources appear in one list |
+| `JioSaavnSourceBadge` | same | Small "JioSaavn" pill on rows that come from JioSaavn |
+| `JioSaavnScreen` | `overlay/.../ui/screens/` | Single-source browse screen, built from the app's own `SongListItem` and `SongMenu` |
 | DI + route + entry point | `patches/` | Binds the resolver in Koin, adds the `Screen.JioSaavn` route and a music-note button on the Search screen |
 | `0006-android-only-modules` | `patches/` | Drops the desktop app module so the checkout can be pruned to Android |
 
 Playback quality is always the highest JioSaavn serves (320 kbps). There is no download
 support, by design.
+
+## How the two sources behave together
+
+- **One search, two sources.** A query returns YouTube Music's sections as before, plus a
+  `JioSaavn` section at the end of the top results, and JioSaavn songs appended to the Songs
+  filter. YouTube paging keeps working — the JioSaavn rows ride along in the same page.
+- **Source is always visible.** Rows from JioSaavn carry a small badge next to the usual
+  status icons, in search, queue and playlists alike.
+- **One toggle.** Settings → Content → Sources → "Show JioSaavn results in search"
+  (`Settings.jioSaavnSearch`, on by default). Off means pure YouTube Music.
+- **Menus match the source.** For JioSaavn rows the YouTube-only actions disappear: start
+  radio, go to artist and go to album are hidden, because those ids do not exist on YouTube.
+  Play next, add to queue, add to playlist, like, share and details keep working.
+- **Share links stay on JioSaavn.** A JioSaavn row shares its JioSaavn perma link instead of a
+  broken `music.youtube.com/watch?v=jiosaavn:...` URL.
+- **Metadata is mapped, not faked.** Title, artists, album, duration, year, explicit flag and
+  artwork (upgraded to 500x500) come from JioSaavn's own fields, so rows sort, wrap and
+  subtitle the same way YouTube rows do.
+- **Playback routes by id.** `jiosaavn:` ids resolve through the decorator; everything else
+  goes to YouTube untouched. Queue, miniplayer, notification and Android Auto treat them like
+  any other song.
 
 ## Updating upstream
 

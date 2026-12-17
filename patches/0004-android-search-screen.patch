@@ -1,8 +1,17 @@
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
-index 0afeadb..6c29685 100644
+index 0afeadb..517711d 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
-@@ -591,6 +591,34 @@ fun SearchScreen(
+@@ -133,6 +133,8 @@ import com.metrolist.shared.ui.navigation.PredictiveNavigationContent
+ import com.metrolist.shared.ui.navigation.Screen
+ import com.metrolist.shared.ui.screens.SearchScreen
+ import com.metrolist.shared.ui.screens.searchScreenText
++import com.metrolist.shared.jiosaavn.isJioSaavnSongId
++import com.metrolist.shared.jiosaavn.jioSaavnShareUrl
+ import com.metrolist.shared.utils.ShareUrls
+ import com.metrolist.shared.utils.parseYouTubeStartPositionMs
+ import com.metrolist.shared.utils.parseYouTubeUrl
+@@ -591,6 +593,34 @@ fun SearchScreen(
                      )
                  }
              }
@@ -37,3 +46,12 @@ index 0afeadb..6c29685 100644
          }
      }
  
+@@ -608,7 +638,7 @@ fun SearchScreen(
+                 val shareIntent =
+                     Intent(Intent.ACTION_SEND).apply {
+                         type = "text/plain"
+-                        putExtra(Intent.EXTRA_TEXT, ShareUrls.song(song.id))
++                        putExtra(Intent.EXTRA_TEXT, if (song.id.isJioSaavnSongId()) song.jioSaavnShareUrl() else ShareUrls.song(song.id))
+                     }
+                 val chooser = Intent.createChooser(shareIntent, shareSongText)
+                 chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

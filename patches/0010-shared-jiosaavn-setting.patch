@@ -1,0 +1,13 @@
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
+index 110d335..96fc9ee 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
+@@ -637,6 +637,8 @@ class Settings(
+ 
+     var pauseListenHistory by preference(false)
+     var pauseSearchHistory by preference(false)
++    // MetroSaavn: merge JioSaavn songs into YouTube Music search results.
++    var jioSaavnSearch by preference(true)
+     var hideRecentSearches by preference(HideRecentSearchesKey, false)
+     var searchHistory by preference("")
+     var recentPlayedSearchSongsJson by preference(RecentPlayedSearchSongsJsonKey, "")

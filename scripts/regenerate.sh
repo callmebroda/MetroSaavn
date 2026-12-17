@@ -21,9 +21,14 @@ declare -A PATCHES=(
     ["shared/src/commonMain/kotlin/com/metrolist/shared/youtube/di/SharedModule.kt"]="0001-shared-resolve-jiosaavn-ids.patch"
     ["shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/Screen.kt"]="0002-shared-jiosaavn-route.patch"
     ["androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt"]="0003-android-route-entry.patch"
-    ["androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt"]="0004-android-search-fab.patch"
+    ["androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt"]="0004-android-search-screen.patch"
     ["androidApp/build.gradle.kts"]="0005-android-branding-arm64.patch"
     ["settings.gradle.kts"]="0006-android-only-modules.patch"
+    ["shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt"]="0007-shared-unified-search.patch"
+    ["shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/Badges.kt"]="0008-shared-source-badge.patch"
+    ["androidApp/src/main/kotlin/com/metrolist/android/ui/menu/SongMenu.kt"]="0009-android-song-menu.patch"
+    ["shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt"]="0010-shared-jiosaavn-setting.patch"
+    ["shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/ContentSettingsRegistration.kt"]="0011-shared-settings-toggle.patch"
 )
 
 cd "$WORK"

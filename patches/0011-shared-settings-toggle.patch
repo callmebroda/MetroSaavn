@@ -1,0 +1,21 @@
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/ContentSettingsRegistration.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/ContentSettingsRegistration.kt
+index 65ff386..5933841 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/ContentSettingsRegistration.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/ContentSettingsRegistration.kt
+@@ -258,6 +258,16 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
+                 description = stringResource(Res.string.song_share_link_description),
+             ) { settings.songShareLink = it }
+         }
++        group("sources", "Sources") {
++            switch(
++                "jioSaavnSearch",
++                "Show JioSaavn results in search",
++                description = "JioSaavn songs are listed alongside YouTube Music results, badged with their source.",
++                checked = settings.jioSaavnSearch,
++            ) {
++                settings.jioSaavnSearch = it
++            }
++        }
+         group(
+             "autoPlaylists",
+             stringResource(Res.string.appearance_auto_playlists),

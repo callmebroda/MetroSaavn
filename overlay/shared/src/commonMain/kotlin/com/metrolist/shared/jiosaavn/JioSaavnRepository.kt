@@ -51,6 +51,8 @@ internal fun JioSaavnSong.toSongItem(): SongItem {
         duration = info?.duration?.toDoubleOrNull()?.toLong(),
         isExplicit = explicitContent == "1",
         year = year?.toIntOrNull(),
+        // Carries the JioSaavn perma URL so share links stay on the right service.
+        endpointParams = permaUrl,
     )
 }
 

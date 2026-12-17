@@ -92,6 +92,10 @@ check "androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt" "Scr
 check "androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt" "Screen.JioSaavn"
 check "androidApp/build.gradle.kts" "com.broda.metrosaavn"
 check "androidApp/build.gradle.kts" "arm64-v8a"
+check "shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt" "withJioSaavn"
+check "shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/Badges.kt" "JioSaavnSourceBadge"
+check "shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt" "jioSaavnSearch"
+check "androidApp/src/main/kotlin/com/metrolist/android/ui/menu/SongMenu.kt" "isJioSaavnSongId"
 
 if [ "$KEEP_FULL" != "1" ]; then
     for removed in desktopApp iosApp aur flatpak packaging docs fastlane; do

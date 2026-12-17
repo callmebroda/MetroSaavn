@@ -5,25 +5,20 @@
 
 package com.metrolist.android.ui.screens
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -31,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,20 +35,24 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.shared.jiosaavn.JioSaavnRepository
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.PopupContent
+import com.metrolist.shared.ui.components.SongListItem
+import com.metrolist.shared.ui.components.isLikedAsState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.launch
 
 /**
- * Standalone JioSaavn search. Results are ordinary [SongItem]s whose ids carry the
- * `jiosaavn:` prefix, so the player routes them to the JioSaavn resolver.
+ * JioSaavn-only search. Rows are the same [SongListItem] the rest of the app uses and the
+ * long-press menu is Metrolist's own [SongMenu], so a JioSaavn song behaves like any other.
+ * Results also show up inside the normal Search screen; this screen is for browsing one
+ * source on its own.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,6 +60,8 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
     val repository = remember { JioSaavnRepository() }
     val scope = rememberCoroutineScope()
     val playerConnection = LocalPlayerConnection.current
+    val currentSong by playerConnection?.currentSong?.collectAsState() ?: remember { mutableStateOf(null) }
+    val isPlaying by playerConnection?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) }
 
     var query by rememberSaveable { mutableStateOf("") }
     var submittedQuery by rememberSaveable { mutableStateOf("") }
@@ -67,6 +69,7 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
     var isLoading by remember { mutableStateOf(false) }
     var hasSearched by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var showSongMenu by remember { mutableStateOf<SongItem?>(null) }
 
     fun runSearch(term: String) {
         val trimmed = term.trim()
@@ -93,9 +96,7 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text("JioSaavn") },
-                navigationIcon = {
-                    TextButton(onClick = onNavigateBack) { Text("Back") }
-                },
+                navigationIcon = { TextButton(onClick = onNavigateBack) { Text("Back") } },
             )
         },
     ) { innerPadding ->
@@ -105,9 +106,7 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
                 onValueChange = { query = it },
                 placeholder = { Text("Search JioSaavn") },
                 singleLine = true,
-                leadingIcon = {
-                    Icon(MetrolistIcons.Outlined.Search, contentDescription = null)
-                },
+                leadingIcon = { Icon(MetrolistIcons.Outlined.Search, contentDescription = null) },
                 trailingIcon = {
                     if (isLoading) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -121,7 +120,7 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
             )
 
             Text(
-                text = "Streams at the highest JioSaavn bitrate (320 kbps) and never downloads.",
+                text = "Streams at the highest JioSaavn bitrate (320 kbps). Nothing is downloaded.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -153,7 +152,7 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
                     else -> {
                         LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
                             itemsIndexed(results, key = { _, song -> song.id }) { index, song ->
-                                JioSaavnRow(
+                                SongListItem(
                                     song = song,
                                     onClick = {
                                         playerConnection?.playQueue(
@@ -162,6 +161,10 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
                                             queueTitle = "JioSaavn · $submittedQuery",
                                         )
                                     },
+                                    onShowMenu = { showSongMenu = song },
+                                    isCurrent = currentSong?.id == song.id,
+                                    isPlaying = isPlaying,
+                                    showThumbnail = true,
                                 )
                             }
                         }
@@ -170,51 +173,15 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
             }
         }
     }
-}
 
-@Composable
-private fun JioSaavnRow(
-    song: SongItem,
-    onClick: () -> Unit,
-) {
-    ListItem(
-        leadingContent = {
-            AsyncImage(
-                url = song.thumbnail,
-                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)),
-                contentDescription = null,
-            )
-        },
-        headlineContent = {
-            Text(
-                text = song.title,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        supportingContent = {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = song.artists.joinToString(", ") { it.name }.ifBlank { song.album?.name.orEmpty() },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        },
-        trailingContent = {
-            Text(
-                text = song.duration?.let(::formatDuration).orEmpty(),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-        modifier = Modifier.clickable(onClick = onClick),
-    )
-}
-
-private fun formatDuration(seconds: Long): String {
-    if (seconds <= 0L) return ""
-    val minutes = seconds / 60
-    val remaining = seconds % 60
-    return "$minutes:${remaining.toString().padStart(2, '0')}"
+    PopupContent(showSongMenu) { selectedSong ->
+        SongMenu(
+            song = selectedSong,
+            isLiked = SongLikeState.isLikedAsState(selectedSong.id),
+            onDismiss = { showSongMenu = null },
+            onPlayNext = { playerConnection?.addToQueue(selectedSong, playNext = true) },
+            onAddToQueue = { playerConnection?.addToQueue(selectedSong) },
+            onLike = { SongLikeState.toggleLike(selectedSong) },
+        )
+    }
 }

@@ -1,0 +1,49 @@
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt
+index f9c8cd4..5c9d77d 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt
+@@ -4,6 +4,7 @@ import com.metrolist.innertubex.utils.YouTubeUrlParser
+ import com.metrolist.shared.api.YouTubeRepository
+ import com.metrolist.shared.auth.isDelegationInstallationOf
+ import com.metrolist.shared.auth.isVisitorPublicationOf
++import com.metrolist.shared.jiosaavn.withJioSaavn
+ import com.metrolist.shared.model.SearchFilter
+ import com.metrolist.shared.model.SearchResultPage
+ import com.metrolist.shared.model.SearchSuggestions
+@@ -177,10 +178,11 @@ class SearchViewModel(
+ 
+                 try {
+                     val summary =
+-                        repository.getSearchSummary(
+-                            currentQuery,
+-                            recordSearchHistory = recordSearchHistory,
+-                        )
++                        repository
++                            .getSearchSummary(
++                                currentQuery,
++                                recordSearchHistory = recordSearchHistory,
++                            ).withJioSaavn(currentQuery)
+                     if (isCurrentSearchRequest(_uiState.value, currentQuery, filter = null)) {
+                         _uiState.update { state ->
+                             state.copy(
+@@ -219,11 +221,15 @@ class SearchViewModel(
+ 
+                 try {
+                     val result =
+-                        repository.searchFiltered(
+-                            currentQuery,
+-                            filter,
+-                            recordSearchHistory = recordSearchHistory,
+-                        )
++                        repository
++                            .searchFiltered(
++                                currentQuery,
++                                filter,
++                                recordSearchHistory = recordSearchHistory,
++                            ).let { page ->
++                                // Only the Songs filter takes JioSaavn rows; albums/artists stay YouTube's.
++                                if (filter == SearchFilter.SONG) page.withJioSaavn(currentQuery) else page
++                            }
+                     if (isCurrentSearchRequest(_uiState.value, currentQuery, filter)) {
+                         _uiState.update { state ->
+                             state.copy(

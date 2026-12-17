@@ -1,0 +1,31 @@
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/Badges.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/Badges.kt
+index a4e83e3..5cf2e3e 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/Badges.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/Badges.kt
+@@ -30,6 +30,8 @@ import com.metrolist.shared.generated.resources.live
+ import com.metrolist.shared.generated.resources.new_badge
+ import com.metrolist.shared.generated.resources.pinned
+ import com.metrolist.shared.generated.resources.saved_to_library
++import com.metrolist.shared.jiosaavn.JioSaavnSourceBadge
++import com.metrolist.shared.jiosaavn.isJioSaavnSongId
+ import com.metrolist.shared.model.AlbumItem
+ import com.metrolist.shared.model.SongItem
+ import com.metrolist.shared.model.YTItem
+@@ -153,7 +155,8 @@ fun SongStatusBadges(
+ ) {
+     val isLiked = SongLikeState.isLikedAsState(song.id)
+     val isInLibrary = SongMetadataState.isInLibraryAsState(song)
+-    if (!isLiked && !isInLibrary && !isDownloaded && !(showExplicit && song.isExplicit) && !song.isNew &&
++    val isJioSaavn = song.id.isJioSaavnSongId()
++    if (!isJioSaavn && !isLiked && !isInLibrary && !isDownloaded && !(showExplicit && song.isExplicit) && !song.isNew &&
+         !song.isLive
+     ) {
+         return
+@@ -165,6 +168,7 @@ fun SongStatusBadges(
+         verticalAlignment = Alignment.CenterVertically,
+     ) {
+         if (song.isLive) LiveBadge(compact = true)
++        if (isJioSaavn) JioSaavnSourceBadge()
+         if (song.isNew) NewBadge()
+         if (isLiked) {
+             Icon(

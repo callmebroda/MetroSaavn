@@ -1,0 +1,51 @@
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/SongMenu.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/SongMenu.kt
+index bec62c8..ce2d421 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/SongMenu.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/SongMenu.kt
+@@ -31,6 +31,8 @@ import com.metrolist.shared.generated.resources.removed_dislike
+ import com.metrolist.shared.generated.resources.share_song
+ import com.metrolist.shared.generated.resources.song_updated
+ import com.metrolist.shared.generated.resources.suggested_to_host
++import com.metrolist.shared.jiosaavn.isJioSaavnSongId
++import com.metrolist.shared.jiosaavn.jioSaavnShareUrl
+ import com.metrolist.shared.listentogether.ListenTogetherRoomRole
+ import com.metrolist.shared.model.SongItem
+ import com.metrolist.shared.model.editSongMetadata
+@@ -147,7 +149,7 @@ fun SongMenu(
+                         Toast.LENGTH_SHORT,
+                     ).show()
+             },
+-            onStartRadio = onStartRadio?.takeUnless { song.isPodcast || song.isLocal || song.id.startsWith("local_") },
++            onStartRadio = onStartRadio?.takeUnless { song.isPodcast || song.isLocal || song.id.startsWith("local_") || song.id.isJioSaavnSongId() },
+             onAddToPlaylist = {
+                 if (onAddToPlaylist != null) {
+                     onAddToPlaylist()
+@@ -161,7 +163,7 @@ fun SongMenu(
+                     val intent =
+                         Intent(Intent.ACTION_SEND).apply {
+                             type = "text/plain"
+-                            putExtra(Intent.EXTRA_TEXT, ShareUrls.song(song.id))
++                            putExtra(Intent.EXTRA_TEXT, if (song.id.isJioSaavnSongId()) song.jioSaavnShareUrl() else ShareUrls.song(song.id))
+                         }
+                     val chooser = Intent.createChooser(intent, shareSongText).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                     context.startActivitySafely(chooser)
+@@ -170,7 +172,7 @@ fun SongMenu(
+             onAltShare =
+                 onAltShare ?: {
+                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+-                    clipboard?.setPrimaryClip(ClipData.newPlainText("Metrolist", ShareUrls.song(song.id)))
++                    clipboard?.setPrimaryClip(ClipData.newPlainText("Metrolist", if (song.id.isJioSaavnSongId()) song.jioSaavnShareUrl() else ShareUrls.song(song.id)))
+                     Unit
+                 },
+             onSuggestToHost = {
+@@ -198,8 +200,8 @@ fun SongMenu(
+             removeLabel = removeLabel,
+             onShowDetails = showSongDetails,
+             onEdit = if (showEditAction) ({ showEditDialog = true }) else null,
+-            onGoToArtist = onGoToArtist,
+-            onGoToAlbum = onGoToAlbum,
++            onGoToArtist = onGoToArtist?.takeUnless { song.id.isJioSaavnSongId() },
++            onGoToAlbum = onGoToAlbum?.takeUnless { song.id.isJioSaavnSongId() },
+             leadingPrimaryActions = leadingPrimaryActions,
+             trailingPrimaryActions = trailingPrimaryActions,
+             additionalActions =
