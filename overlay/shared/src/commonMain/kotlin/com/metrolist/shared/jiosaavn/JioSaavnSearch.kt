@@ -14,12 +14,14 @@ import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
+import kotlinx.coroutines.withTimeoutOrNull
 
-object JioSaavnSearch {
+internal object JioSaavnSearch {
     const val SECTION_TITLE: String = "JioSaavn"
 
     private const val TAG = "JioSaavnSearch"
     private const val RESULT_LIMIT = 20
+    private const val SEARCH_TIMEOUT_MS = 5_000L
 
     private val repository = JioSaavnRepository()
 
@@ -27,9 +29,12 @@ object JioSaavnSearch {
 
     suspend fun songs(query: String): List<SongItem> {
         if (!isEnabled || query.isBlank()) return emptyList()
-        return runCatching { repository.searchSongs(query, RESULT_LIMIT) }
-            .onFailure { Logger.w(TAG, "search failed for '$query'", it) }
-            .getOrDefault(emptyList())
+        return runCatching {
+            // A slow or blocked JioSaavn must never hold up the YouTube results.
+            withTimeoutOrNull(SEARCH_TIMEOUT_MS) { repository.searchSongs(query, RESULT_LIMIT) }
+        }.onFailure { Logger.w(TAG, "search failed for '$query'", it) }
+            .getOrNull()
+            .orEmpty()
     }
 }
 
@@ -59,7 +64,8 @@ suspend fun SearchResultPage.withJioSaavn(query: String): SearchResultPage {
 
 /** Share link for a JioSaavn row; the perma URL is carried in [SongItem.endpointParams]. */
 fun SongItem.jioSaavnShareUrl(): String {
-    endpointParams?.takeIf { it.startsWith("https://") }?.let { return it }
+    val permaUrl = endpointParams
+    if (permaUrl != null && permaUrl.startsWith("https://")) return permaUrl
     val encoded = title.replace("%", "%25").replace(" ", "%20").replace("#", "%23").replace("&", "%26")
     return "https://www.jiosaavn.com/search/$encoded"
 }

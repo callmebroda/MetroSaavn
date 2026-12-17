@@ -75,10 +75,13 @@ support, by design.
 - **One toggle.** Settings → Content → Sources → "Show JioSaavn results in search"
   (`Settings.jioSaavnSearch`, on by default). Off means pure YouTube Music.
 - **Menus match the source.** For JioSaavn rows the YouTube-only actions disappear: start
-  radio, go to artist and go to album are hidden, because those ids do not exist on YouTube.
-  Play next, add to queue, add to playlist, like, share and details keep working.
-- **Share links stay on JioSaavn.** A JioSaavn row shares its JioSaavn perma link instead of a
-  broken `music.youtube.com/watch?v=jiosaavn:...` URL.
+  radio, go to artist, go to album, download and edit are hidden, because none of them can
+  work against a catalogue YouTube does not have. Play next, add to queue, add to playlist,
+  like, share and details keep working. Artist and album names still show on the row, they
+  just are not links into an empty YouTube page.
+- **Share links stay on JioSaavn.** `ShareUrls.song(song)` gained a source-aware overload, so
+  sharing from search, the player, the library and the shared mobile menu all produce the
+  JioSaavn perma link instead of a broken `music.youtube.com/watch?v=jiosaavn:...` URL.
 - **Metadata is mapped, not faked.** Title, artists, album, duration, year, explicit flag and
   artwork (upgraded to 500x500) come from JioSaavn's own fields, so rows sort, wrap and
   subtitle the same way YouTube rows do.

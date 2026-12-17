@@ -1,0 +1,28 @@
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
+index 309986e..6de075b 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
+@@ -1274,19 +1274,19 @@ class PlayerViewModel(
+ 
+     fun shareSong() {
+         val song = _uiState.value.currentSong ?: return
+-        platform.shareText(ShareUrls.song(song.id))
++        platform.shareText(ShareUrls.song(song))
+     }
+ 
+     fun shareSong(song: SongItem) {
+-        platform.shareText(ShareUrls.song(song.id))
++        platform.shareText(ShareUrls.song(song))
+     }
+ 
+     fun copySongLink(): String? {
+         val song = _uiState.value.currentSong ?: return null
+-        return copySongLink(song.id)
++        return copySongLink(song)
+     }
+ 
+-    fun copySongLink(song: SongItem): String? = copySongLink(song.id)
++    fun copySongLink(song: SongItem): String? = ShareUrls.song(song).takeIf { platform.copyText(it) }
+ 
+     private fun copySongLink(songId: String): String? {
+         val url = ShareUrls.song(songId)

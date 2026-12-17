@@ -1,16 +1,17 @@
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt
-index f9c8cd4..5c9d77d 100644
+index f9c8cd4..51bb5b4 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt
-@@ -4,6 +4,7 @@ import com.metrolist.innertubex.utils.YouTubeUrlParser
+@@ -4,6 +4,8 @@ import com.metrolist.innertubex.utils.YouTubeUrlParser
  import com.metrolist.shared.api.YouTubeRepository
  import com.metrolist.shared.auth.isDelegationInstallationOf
  import com.metrolist.shared.auth.isVisitorPublicationOf
++import com.metrolist.shared.jiosaavn.isJioSaavnSongId
 +import com.metrolist.shared.jiosaavn.withJioSaavn
  import com.metrolist.shared.model.SearchFilter
  import com.metrolist.shared.model.SearchResultPage
  import com.metrolist.shared.model.SearchSuggestions
-@@ -177,10 +178,11 @@ class SearchViewModel(
+@@ -177,10 +179,11 @@ class SearchViewModel(
  
                  try {
                      val summary =
@@ -26,7 +27,7 @@ index f9c8cd4..5c9d77d 100644
                      if (isCurrentSearchRequest(_uiState.value, currentQuery, filter = null)) {
                          _uiState.update { state ->
                              state.copy(
-@@ -219,11 +221,15 @@ class SearchViewModel(
+@@ -219,11 +222,15 @@ class SearchViewModel(
  
                  try {
                      val result =
@@ -47,3 +48,20 @@ index f9c8cd4..5c9d77d 100644
                      if (isCurrentSearchRequest(_uiState.value, currentQuery, filter)) {
                          _uiState.update { state ->
                              state.copy(
+@@ -300,7 +307,15 @@ class SearchViewModel(
+                                     nextPage,
+                                     continuation,
+                                     consumedContinuations,
+-                                )
++                                ).let { page ->
++                                    // New YouTube pages append after our rows; keep JioSaavn results last.
++                                    page.copy(
++                                        items =
++                                            page.items.sortedBy { item ->
++                                                if (item.id.isJioSaavnSongId()) 1 else 0
++                                            },
++                                    )
++                                }
+                             current.copy(
+                                 unfilteredResults = merged,
+                                 filteredResults = merged.withoutBlockedItems(),

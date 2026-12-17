@@ -23,7 +23,7 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-object JioSaavnApi {
+internal object JioSaavnApi {
     private const val TAG = "JioSaavnApi"
     private const val BASE_URL = "https://www.jiosaavn.com/api.php"
     private const val USER_AGENT =

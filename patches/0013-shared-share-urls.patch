@@ -1,0 +1,23 @@
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ShareUrls.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ShareUrls.kt
+index b27b2e9..bb1bf5b 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ShareUrls.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/ShareUrls.kt
+@@ -1,5 +1,8 @@
+ package com.metrolist.shared.utils
+ 
++import com.metrolist.shared.jiosaavn.isJioSaavnSongId
++import com.metrolist.shared.jiosaavn.jioSaavnShareUrl
++import com.metrolist.shared.model.SongItem
+ import com.metrolist.shared.settings.Settings
+ import com.metrolist.shared.settings.SongShareLink
+ 
+@@ -17,6 +20,9 @@ object ShareUrls {
+             youtubeMusicSong(videoId, startSeconds)
+         }
+ 
++    /** Same as [song] but for a row we hold in full: JioSaavn rows keep their own service link. */
++    fun song(song: SongItem): String = if (song.id.isJioSaavnSongId()) song.jioSaavnShareUrl() else song(videoId = song.id)
++
+     fun youtubeMusicSong(
+         videoId: String,
+         startSeconds: Long? = null,

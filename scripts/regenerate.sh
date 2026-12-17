@@ -29,6 +29,11 @@ declare -A PATCHES=(
     ["androidApp/src/main/kotlin/com/metrolist/android/ui/menu/SongMenu.kt"]="0009-android-song-menu.patch"
     ["shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt"]="0010-shared-jiosaavn-setting.patch"
     ["shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/ContentSettingsRegistration.kt"]="0011-shared-settings-toggle.patch"
+    ["shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SettingsOrdering.kt"]="0012-shared-settings-ordering.patch"
+    ["shared/src/commonMain/kotlin/com/metrolist/shared/utils/ShareUrls.kt"]="0013-shared-share-urls.patch"
+    ["shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt"]="0014-shared-player-share.patch"
+    ["shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileItemMenu.kt"]="0015-shared-mobile-menu-share.patch"
+    ["androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LibraryScreen.kt"]="0016-android-library-share.patch"
 )
 
 cd "$WORK"

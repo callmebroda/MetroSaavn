@@ -1,0 +1,13 @@
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LibraryScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LibraryScreen.kt
+index 9fb50d6..8fdc6af 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LibraryScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LibraryScreen.kt
+@@ -628,7 +628,7 @@ fun LibraryScreen(
+                     onPlayNext = { playerConnection?.addToQueue(item, playNext = true) },
+                     onAddToQueue = { playerConnection?.addToQueue(item) },
+                     onLike = { SongLikeState.toggleLike(item) },
+-                    onShare = { share(ShareUrls.song(item.id), shareSongText) },
++                    onShare = { share(ShareUrls.song(item), shareSongText) },
+                     onGoToAlbum = item.album?.id?.let { albumId -> { onNavigateToAlbum(albumId) } },
+                     onGoToArtist = onNavigateToArtist,
+                     onHideFromLibrary = hideFromLibrary,

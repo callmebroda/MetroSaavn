@@ -1,0 +1,13 @@
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SettingsOrdering.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SettingsOrdering.kt
+index 4c4c39d..8a0b048 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SettingsOrdering.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SettingsOrdering.kt
+@@ -25,7 +25,7 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId):
+             }
+ 
+             SettingsPageId.CONTENT -> {
+-                listOf("youtubeAccount", "localization", "filtering", "homeSections", "autoPlaylists", "artistSources")
++                listOf("youtubeAccount", "localization", "filtering", "sources", "homeSections", "autoPlaylists", "artistSources")
+             }
+ 
+             SettingsPageId.PRIVACY -> {

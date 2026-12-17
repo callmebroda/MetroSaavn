@@ -1,0 +1,17 @@
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileItemMenu.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileItemMenu.kt
+index bcf60e4..0a25c6d 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileItemMenu.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileItemMenu.kt
+@@ -205,10 +205,10 @@ internal fun MobileItemMenu(
+                             onDislike = { playerSession.toggleDislike(song) },
+                             onStartRadio = { playbackController.startRadio(song) },
+                             onShare = {
+-                                (onShareText ?: onCopyText).invoke(ShareUrls.song(song.id))
++                                (onShareText ?: onCopyText).invoke(ShareUrls.song(song))
+                             },
+                             onAltShare = {
+-                                onCopyText(ShareUrls.song(song.id))
++                                onCopyText(ShareUrls.song(song))
+                             },
+                             onPlayNext = { playbackController.playNext(listOf(song)) },
+                             onAddToQueue = { playbackController.addToQueue(listOf(song)) },

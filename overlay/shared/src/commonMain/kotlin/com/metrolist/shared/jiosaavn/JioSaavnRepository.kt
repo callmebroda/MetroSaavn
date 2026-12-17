@@ -16,7 +16,7 @@ fun String.isJioSaavnSongId(): Boolean = startsWith(JIOSAAVN_ID_PREFIX, ignoreCa
 
 fun String.toJioSaavnSongId(): String = if (isJioSaavnSongId()) this else JIOSAAVN_ID_PREFIX + this
 
-fun String.rawJioSaavnId(): String = removePrefix(JIOSAAVN_ID_PREFIX).removePrefix(JIOSAAVN_ID_PREFIX.uppercase())
+fun String.rawJioSaavnId(): String = if (isJioSaavnSongId()) substring(JIOSAAVN_ID_PREFIX.length) else this
 
 class JioSaavnRepository {
     suspend fun searchSongs(
@@ -47,7 +47,7 @@ internal fun JioSaavnSong.toSongItem(): SongItem {
             info
                 ?.album
                 ?.takeIf { it.isNotBlank() }
-                ?.let { AlbumTiny(id = info.albumId, name = it.decodeEntities()) },
+                ?.let { AlbumTiny(id = null, name = it.decodeEntities()) },
         duration = info?.duration?.toDoubleOrNull()?.toLong(),
         isExplicit = explicitContent == "1",
         year = year?.toIntOrNull(),
@@ -58,7 +58,9 @@ internal fun JioSaavnSong.toSongItem(): SongItem {
 
 private fun JioSaavnArtist.toArtistTiny(): ArtistTiny =
     ArtistTiny(
-        id = id?.takeIf { it.isNotBlank() },
+        // No YouTube artist exists for this id, so leave it null: the row shows the name
+        // but does not navigate into a page that would come up empty.
+        id = null,
         name = name.decodeEntities(),
         thumbnail = image?.toHighResArtwork(),
     )
