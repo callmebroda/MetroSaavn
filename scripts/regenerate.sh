@@ -36,6 +36,7 @@ declare -A PATCHES=(
     ["androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LibraryScreen.kt"]="0016-android-library-share.patch"
     ["shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/SearchScreen.kt"]="0017-shared-search-source-slot.patch"
     ["shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongDetailsContent.kt"]="0018-shared-details-source.patch"
+    ["shared/src/commonMain/kotlin/com/metrolist/shared/discord/DiscordActivityBuilder.kt"]="0019-shared-discord-source.patch"
 )
 
 cd "$WORK"

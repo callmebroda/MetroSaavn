@@ -29,9 +29,7 @@ class JioSaavnRepository {
         bitrate: String = JioSaavnApi.BITRATE_320,
     ): String? = JioSaavnApi.getStreamUrl(songId.rawJioSaavnId(), bitrate)
 
-    suspend fun home(): List<JioSaavnSection> = JioSaavnApi.home().map { section ->
-        section.copy(songs = section.songs.map { it.toSongItem() })
-    }
+    suspend fun home(): List<JioSaavnSection> = JioSaavnApi.home()
 }
 
 internal fun JioSaavnSong.toSongItem(): SongItem {

@@ -1,0 +1,21 @@
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/discord/DiscordActivityBuilder.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/discord/DiscordActivityBuilder.kt
+index ff70b98..9a1e54b 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/discord/DiscordActivityBuilder.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/discord/DiscordActivityBuilder.kt
+@@ -1,5 +1,7 @@
+ package com.metrolist.shared.discord
+ 
++import com.metrolist.shared.jiosaavn.isJioSaavnSongId
++import com.metrolist.shared.jiosaavn.jioSaavnShareUrl
+ import com.metrolist.shared.model.SongItem
+ 
+ object DiscordActivityBuilder {
+@@ -124,7 +126,7 @@ object DiscordActivityBuilder {
+             state = artistName
+             details = songTitle
+             renderedBtn1Label = basicBtn1Label
+-            renderedBtn1Url = "${DiscordDefaults.YOUTUBE_WATCH_URL}${song.id}"
++            renderedBtn1Url = if (song.id.isJioSaavnSongId()) song.jioSaavnShareUrl() else "${DiscordDefaults.YOUTUBE_WATCH_URL}${song.id}"
+             renderedBtn2Label = basicBtn2Label
+             renderedBtn2Url = DiscordDefaults.BUTTON2_URL
+         }

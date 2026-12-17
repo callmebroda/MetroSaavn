@@ -167,7 +167,7 @@ internal object JioSaavnApi {
                             song?.takeIf { it.type == "song" && it.id.isNotBlank() }
                         }
                     if (songs.size >= 4) {
-                        add(JioSaavnSection(title = sectionTitle(key), songs = songs.take(limitPerSection)))
+                        add(JioSaavnSection(title = sectionTitle(key), songs = songs.take(limitPerSection).map { it.toSongItem() }))
                     }
                 }
             }
