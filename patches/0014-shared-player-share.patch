@@ -1,5 +1,5 @@
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
-index 309986e..9cf47bf 100644
+index 309986e..367f089 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
 @@ -71,6 +71,8 @@ import com.metrolist.shared.state.SongLikeState
@@ -45,3 +45,34 @@ index 309986e..9cf47bf 100644
  
      fun toggleShuffle() {
          playerConnection.toggleShuffle()
+@@ -1386,6 +1389,8 @@ class PlayerViewModel(
+                 artist = song.artists,
+                 duration = song.duration,
+                 preferVideoProviders = isLiveLyricsVideo(song.musicVideoType, song.title),
++                // JioSaavn has no lyrics API and its ids are not video ids: match on title/artist.
++                ignoreVideoIdentity = song.id.isJioSaavnSongId(),
+             )
+         } catch (error: CancellationException) {
+             throw error
+@@ -1547,8 +1552,10 @@ class PlayerViewModel(
+                                     onLyricsAvailable = onLyricsAvailable,
+                                     isVideoContext = isVideo,
+                                     preferVideoProviders =
+-                                        !isCustomQuery && (preferVideoProviders || isLiveLyricsVideo(currentSong?.musicVideoType, title)),
+-                                    ignoreVideoIdentity = isCustomQuery,
++                                        !isCustomQuery && !songId.isJioSaavnSongId() &&
++                                            (preferVideoProviders || isLiveLyricsVideo(currentSong?.musicVideoType, title)),
++                                    // JioSaavn ids are not video ids and it serves no lyrics API, so match on title/artist.
++                                    ignoreVideoIdentity = isCustomQuery || songId.isJioSaavnSongId(),
+                                 )
+                             }
+                         }
+@@ -1560,7 +1567,7 @@ class PlayerViewModel(
+                     val mlxSongwriters = lyricsDoc?.song?.songwriters.orEmpty()
+                     if (!isCurrentLyricsRequest(songId, requestId)) return@launch
+                     if (mlxSongwriters.isEmpty()) {
+-                        launch {
++                        if (!songId.isJioSaavnSongId()) launch {
+                             val ytWriters = lyricsRepository.getSongwriters(songId)
+                             if (isCurrentLyricsRequest(songId, requestId) && ytWriters.isNotEmpty()) {
+                                 _uiState.value = _uiState.value.copy(lyricsSongwriters = ytWriters)

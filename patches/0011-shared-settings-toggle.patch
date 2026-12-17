@@ -1,12 +1,25 @@
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/ContentSettingsRegistration.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/ContentSettingsRegistration.kt
-index 65ff386..8709e2b 100644
+index 65ff386..be8855d 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/ContentSettingsRegistration.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/ContentSettingsRegistration.kt
-@@ -258,6 +258,16 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
+@@ -258,6 +258,29 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
                  description = stringResource(Res.string.song_share_link_description),
              ) { settings.songShareLink = it }
          }
 +        group("sources", "Sources") {
++            choice(
++                id = "jioSaavnQuality",
++                title = "JioSaavn audio quality",
++                description = "Bitrate requested from JioSaavn when a song plays. 320 kbps is the highest it serves.",
++                valueLabel = settings.jioSaavnQuality + " kbps",
++                choices =
++                    listOf(
++                        SettingsChoice("96", "96 kbps"),
++                        SettingsChoice("160", "160 kbps"),
++                        SettingsChoice("320", "320 kbps"),
++                    ),
++                selectedChoiceId = settings.jioSaavnQuality,
++            ) { settings.jioSaavnQuality = it }
 +            switch(
 +                "jioSaavnSearch",
 +                "JioSaavn",

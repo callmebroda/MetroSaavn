@@ -117,6 +117,8 @@ check "shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SettingsOrd
 check "shared/src/commonMain/kotlin/com/metrolist/shared/utils/ShareUrls.kt" "isJioSaavnSongId"
 check "shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/SearchScreen.kt" "sourceSelector"
 check "shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt" "searchSource"
+check "shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongDetailsContent.kt" "JioSaavn"
+check "shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt" "ignoreVideoIdentity = isCustomQuery || songId.isJioSaavnSongId()"
 
 if [ "$KEEP_FULL" != "1" ]; then
     for removed in desktopApp iosApp aur flatpak packaging docs fastlane; do

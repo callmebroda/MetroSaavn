@@ -1,0 +1,62 @@
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongDetailsContent.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongDetailsContent.kt
+index 702efe8..a3f9028 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongDetailsContent.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongDetailsContent.kt
+@@ -91,6 +91,7 @@ import com.metrolist.shared.generated.resources.views
+ import com.metrolist.shared.generated.resources.volume
+ import com.metrolist.shared.generated.resources.yes
+ import com.metrolist.shared.generated.resources.youtube_music
++import com.metrolist.shared.jiosaavn.isJioSaavnSongId
+ import com.metrolist.shared.model.SongItem
+ import com.metrolist.shared.settings.displayName
+ import com.metrolist.shared.state.GlobalYouTubeRepository
+@@ -137,11 +138,12 @@ fun SongDetailsContent(
+         var playerInformation by remember { mutableStateOf<SongPlayerInformation?>(null) }
+         var watchInformation by remember { mutableStateOf<SongWatchInformation?>(null) }
+         var playerInformationLoading by remember { mutableStateOf(!song.isLocal) }
+-        var watchInformationLoading by remember { mutableStateOf(!song.isLocal) }
++        val youTubeBacked = !song.isLocal && !song.id.isJioSaavnSongId()
++        var watchInformationLoading by remember { mutableStateOf(youTubeBacked) }
+         var votes by remember { mutableStateOf<VideoVotes?>(null) }
+-        var votesLoading by remember { mutableStateOf(!song.isLocal) }
++        var votesLoading by remember { mutableStateOf(youTubeBacked) }
+         LaunchedEffect(song.id) {
+-            if (!song.isLocal) {
++            if (youTubeBacked) {
+                 try {
+                     playerInformation = GlobalYouTubeRepository.instance.getSongPlayerInformation(song.id)
+                 } finally {
+@@ -150,7 +152,7 @@ fun SongDetailsContent(
+             }
+         }
+         LaunchedEffect(song.id) {
+-            if (!song.isLocal) {
++            if (youTubeBacked) {
+                 try {
+                     votes = ReturnYouTubeDislike.votes(song.id)
+                 } finally {
+@@ -159,7 +161,7 @@ fun SongDetailsContent(
+             }
+         }
+         LaunchedEffect(song.id, languageTag) {
+-            if (!song.isLocal) {
++            if (youTubeBacked) {
+                 watchInformationLoading = true
+                 try {
+                     watchInformation = GlobalYouTubeRepository.instance.getSongWatchInformation(song.id, languageTag)
+@@ -199,7 +201,7 @@ fun SongDetailsContent(
+                             stringResource(Res.string.local_file)
+                         } else {
+                             runtimeResource?.let { streamSource(it) }
+-                                ?: stringResource(Res.string.youtube_music)
++                                ?: if (song.id.isJioSaavnSongId()) "JioSaavn" else stringResource(Res.string.youtube_music)
+                         },
+                 )
+                 runtimeResource?.clientName?.takeIf { it.isNotBlank() && it != "unknown" }?.let {
+@@ -438,5 +440,6 @@ private fun streamSource(resource: PlaybackResource): String =
+     when {
+         resource.profileId == "cached-audio" -> stringResource(Res.string.cached_audio)
+         resource.url.startsWith("file:") -> stringResource(Res.string.local_file)
++        resource.videoId.isJioSaavnSongId() -> "JioSaavn"
+         else -> stringResource(Res.string.youtube_music)
+     }
