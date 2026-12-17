@@ -81,12 +81,6 @@ jobs:
                   print(f"{k}: {type(v).__name__}")
           EOF
 
-      - name: Upload report
-        uses: actions/upload-artifact@v4
-        with:
-          name: api-probe-report
-          path: report.txt
-          if-no-files-found: error
       - name: Feature endpoints
         run: |
           set -uo pipefail
@@ -165,3 +159,10 @@ jobs:
           except Exception as e:
               print("parse failed:", e, open('mod.json').read()[:200])
           EOF
+
+      - name: Upload report
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-probe-report
+          path: report.txt
+          if-no-files-found: error
