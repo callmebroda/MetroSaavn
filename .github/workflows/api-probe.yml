@@ -85,3 +85,30 @@ jobs:
               -o /tmp/home.json -w "status=%{http_code} bytes=%{size_download}\n"
             head -c 400 /tmp/home.json; echo
           done
+      - name: Home shapes and quality ladder
+        run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+          for call in content.getHomepageData webapi.getLaunchData; do
+            curl -s -A "$UA" -e "https://www.jiosaavn.com/" \
+              "https://www.jiosaavn.com/api.php?__call=$call&_format=json&_marker=0&api_version=4&ctx=android&cc=in" -o /tmp/h.json
+            echo "=== $call"
+            python3 - <<'EOF'
+          import json
+          d = json.load(open('/tmp/h.json'))
+          for k, v in d.items():
+              if isinstance(v, list) and v:
+                  first = v[0]
+                  print(f"  {k}: {len(v)} items, type={first.get('type') if isinstance(first, dict) else type(first).__name__}, keys={sorted(list(first.keys()))[:8] if isinstance(first, dict) else '-'}")
+              else:
+                  print(f"  {k}: {type(v).__name__}")
+          EOF
+          done
+          echo "=== quality ladder"
+          ENC=$(python3 -c "import json;d=json.load(open('/tmp/details.json'));v=list(d.values())[0];print(v['more_info']['encrypted_media_url'])")
+          for br in 320 160 96; do
+            curl -s -A "$UA" -G "https://www.jiosaavn.com/api.php" \
+              --data-urlencode "__call=song.generateAuthToken" --data-urlencode "url=$ENC" \
+              --data-urlencode "bitrate=$br" --data-urlencode "api_version=4" --data-urlencode "_format=json" \
+              --data-urlencode "ctx=web6dot0" --data-urlencode "_marker=0" -o /tmp/q.json -w "bitrate=$br http=%{http_code} " 
+            python3 -c "import json;u=json.load(open('/tmp/q.json')).get('auth_url','');print('file=',u.split('?')[0].rsplit('/',1)[-1])"
+          done
