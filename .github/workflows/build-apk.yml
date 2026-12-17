@@ -5,22 +5,82 @@ on:
     branches: [main]
     paths-ignore:
       - '**.md'
+  schedule:
+    # 03:00 IST daily: pick up a new Metrolist release and rebuild if it changed.
+    - cron: '30 21 * * *'
   workflow_dispatch:
     inputs:
       upstream_ref:
-        description: Metrolist tag/branch/sha to build against (blank = upstream.ref)
+        description: Metrolist tag/branch/sha to build (blank = newest release)
         required: false
         default: ''
+      force:
+        description: Build even if this upstream version was already built
+        type: boolean
+        default: false
+      release:
+        description: Publish a GitHub release for this build
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
 
 concurrency:
   group: apk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  resolve:
+    name: Resolve upstream
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      ref: ${{ steps.pick.outputs.ref }}
+      should_build: ${{ steps.pick.outputs.should_build }}
+    steps:
+      - name: Checkout patchwork
+        uses: actions/checkout@v4
+
+      - name: Pick the upstream ref
+        id: pick
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_REF: ${{ inputs.upstream_ref }}
+          FORCE: ${{ inputs.force }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          chmod +x scripts/*.sh
+          if [ -n "${INPUT_REF:-}" ]; then
+            REF="$INPUT_REF"
+          else
+            REF="$(bash scripts/upstream-latest.sh)"
+          fi
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "upstream ref: $REF"
+
+          # A push or a manual run always builds. The nightly only builds when upstream moved.
+          if [ "$EVENT" != "schedule" ] || [ "$FORCE" = "true" ]; then
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if bash scripts/upstream-latest.sh --changed >/dev/null 2>&1; then
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+            echo "upstream unchanged since the last recorded build; skipping"
+          fi
+
   build:
-    if: ${{ !contains(github.event.head_commit.message, '[skip ci]') }}
+    name: Build arm64 APK
+    needs: resolve
+    if: needs.resolve.outputs.should_build == 'true' && !contains(github.event.head_commit.message, '[skip ci]')
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      apk: ${{ steps.version.outputs.apk }}
     steps:
       - name: Checkout patchwork
         uses: actions/checkout@v4
@@ -41,17 +101,26 @@ jobs:
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
           sdkmanager --install "ndk;30.0.16248370" "cmake;3.22.1" > /dev/null
 
-      - name: Fetch upstream and apply integration
+      - name: Fetch upstream and apply the integration strictly
         env:
-          REF: ${{ inputs.upstream_ref }}
+          REF: ${{ needs.resolve.outputs.ref }}
         run: |
+          set -euo pipefail
           chmod +x scripts/*.sh
-          if [ -n "$REF" ]; then
-            ./scripts/apply.sh "$REF"
-          else
-            ./scripts/apply.sh
-          fi
-          echo "UPSTREAM_REF=$(cat upstream.ref)" >> "$GITHUB_ENV"
+          bash scripts/apply.sh --strict "$REF"
+          echo "UPSTREAM_REF=$REF" >> "$GITHUB_ENV"
+
+      - name: Stamp the app version
+        id: version
+        env:
+          REF: ${{ needs.resolve.outputs.ref }}
+        run: |
+          set -euo pipefail
+          TAG="${REF#v}"
+          VERSION="${TAG}-ms.${{ github.run_number }}"
+          echo "tag=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "apk=MetroSaavn-${TAG}-arm64-ms.${{ github.run_number }}.apk" >> "$GITHUB_OUTPUT"
+          echo "Building versionName $VERSION (versionCode ${{ github.run_number }})"
 
       - name: Cache Gradle
         uses: actions/cache@v4
@@ -59,30 +128,91 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ env.UPSTREAM_REF }}-${{ hashFiles('patches/**', 'overlay/**', 'gradle/libs.versions.toml') }}
+          key: gradle-${{ runner.os }}-${{ needs.resolve.outputs.ref }}-${{ hashFiles('patches/**', 'overlay/**') }}
           restore-keys: |
-            gradle-${{ runner.os }}-${{ env.UPSTREAM_REF }}-
+            gradle-${{ runner.os }}-${{ needs.resolve.outputs.ref }}-
             gradle-${{ runner.os }}-
 
       - name: Build debug APK (arm64-v8a)
         working-directory: .upstream
         run: |
+          set -euo pipefail
           chmod +x gradlew
           ./gradlew :androidApp:assembleDebug --no-daemon --stacktrace \
             --max-workers="$(nproc)" \
+            "-PappVersion=${{ steps.version.outputs.tag }}" \
+            "-PmetrosaavnVersionCode=${{ github.run_number }}" \
             "-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC -Dfile.encoding=UTF-8"
 
-      - name: Collect APK
+      - name: Collect and verify the APK
         run: |
+          set -euo pipefail
           mkdir -p dist
-          find .upstream/androidApp/build/outputs/apk/debug -name '*.apk' -exec cp {} dist/ \;
+          SRC_APK=$(find .upstream/androidApp/build/outputs/apk/debug -name '*.apk' | head -1)
+          test -n "$SRC_APK"
+          cp "$SRC_APK" "dist/${{ steps.version.outputs.apk }}"
           ls -lh dist
-          test -n "$(ls -A dist)"
+          # The build must be 64-bit only and must actually contain the JioSaavn code.
+          python3 - "$(ls dist/*.apk)" <<'EOF'
+          import sys, zipfile
+          apk = zipfile.ZipFile(sys.argv[1])
+          abis = {n.split('/')[1] for n in apk.namelist() if n.startswith('lib/')}
+          assert abis == {'arm64-v8a'}, f"unexpected ABIs: {abis}"
+          dex = b"".join(apk.read(n) for n in apk.namelist() if n.endswith('.dex'))
+          for symbol in (b"JioSaavnStreamResolver", b"JioSaavnSearch", b"MusicSourceSelectorKt"):
+              assert symbol in dex, f"missing {symbol.decode()} in the APK"
+          print("APK ok: arm64-v8a, JioSaavn classes present")
+          EOF
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: MetroSaavn-${{ env.UPSTREAM_REF }}-arm64
+          name: MetroSaavn-${{ needs.resolve.outputs.ref }}-arm64
           path: dist/*.apk
           if-no-files-found: error
           retention-days: 30
+
+  publish:
+    name: Record build
+    needs: [resolve, build]
+    if: needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout patchwork
+        uses: actions/checkout@v4
+
+      - name: Download APK
+        uses: actions/download-artifact@v4
+        with:
+          name: MetroSaavn-${{ needs.resolve.outputs.ref }}-arm64
+          path: dist
+
+      - name: Record the build in the repo
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REF: ${{ needs.resolve.outputs.ref }}
+        run: |
+          set -euo pipefail
+          chmod +x scripts/*.sh
+          SHA=$(gh api "repos/MetrolistGroup/Metrolist/commits/$REF" --jq .sha)
+          bash scripts/publish.sh "$REF" "$SHA" "$(ls dist/*.apk | head -1)" \
+            "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+      # Prepared but disabled: runs only when the repository variable AUTO_RELEASE is
+      # "true", or when a manual run sets release=true.
+      - name: Publish release
+        if: ${{ inputs.release == true || vars.AUTO_RELEASE == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REF: ${{ needs.resolve.outputs.ref }}
+        run: |
+          set -euo pipefail
+          TAG="${REF#v}-ms.${{ github.run_number }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "release $TAG already exists"
+            exit 0
+          fi
+          gh release create "$TAG" dist/*.apk \
+            --title "MetroSaavn ${REF} (ms.${{ github.run_number }})" \
+            --notes "MetroSaavn build on Metrolist ${REF}. JioSaavn as a second source: chips under the search bar (All sources / YouTube Music / JioSaavn), source badges on rows, 320 kbps streaming, arm64-v8a only."

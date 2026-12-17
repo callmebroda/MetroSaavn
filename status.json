@@ -1,0 +1,9 @@
+{
+  "upstream": "v14.1.0",
+  "upstreamCommit": "unknown",
+  "builtAt": "2026-12-17T19:00:00Z",
+  "apk": "androidApp-debug.apk",
+  "apkBytes": 47245136,
+  "run": "https://github.com/callmebroda/MetroSaavn/actions/runs/50145166015",
+  "patches": 17
+}

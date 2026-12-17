@@ -16,10 +16,14 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 UPSTREAM_URL="${UPSTREAM_URL:-https://github.com/MetrolistGroup/Metrolist.git}"
 
 KEEP_FULL="${KEEP_FULL:-0}"
-if [ "${1:-}" = "--keep-full" ]; then
-    KEEP_FULL=1
+STRICT="${STRICT:-0}"
+while [ "${1:-}" = "--keep-full" ] || [ "${1:-}" = "--strict" ]; do
+    case "$1" in
+        --keep-full) KEEP_FULL=1 ;;
+        --strict) STRICT=1 ;;
+    esac
     shift
-fi
+done
 
 REF="${1:-$(tr -d '[:space:]' < "$REPO_ROOT/upstream.ref")}"
 TARGET="${2:-$REPO_ROOT/.upstream}"
@@ -45,13 +49,26 @@ echo "==> patches"
 status=0
 for patch in "$REPO_ROOT"/patches/*.patch; do
     name="$(basename "$patch")"
+    applied=0
     if git -C "$TARGET" apply --3way --whitespace=nowarn "$patch" 2>/dev/null; then
-        echo "    ok      $name"
-    elif patch -d "$TARGET" -p1 -N -F3 --silent < "$patch"; then
+        applied=1
+    elif [ "$STRICT" != "1" ] && patch -d "$TARGET" -p1 -N -F3 --silent < "$patch"; then
         echo "    fuzz    $name (applied with offset; review the result)"
-    else
+        applied=1
+    fi
+
+    if [ "$applied" != "1" ]; then
         echo "    FAILED  $name" >&2
         status=1
+        continue
+    fi
+
+    # Exact-application proof: a patch that applied cleanly can be reversed cleanly.
+    if git -C "$TARGET" apply --reverse --check "$patch" 2>/dev/null; then
+        echo "    ok      $name"
+    else
+        echo "    INEXACT $name (applied, but the result differs from the patch)" >&2
+        [ "$STRICT" = "1" ] && status=1
     fi
 done
 
@@ -114,6 +131,10 @@ fi
 if [ "$fail" -ne 0 ]; then
     echo "Integration verification failed." >&2
     exit 1
+fi
+
+if [ "$KEEP_FULL" != "1" ]; then
+    bash "$REPO_ROOT/scripts/verify-compat.sh" "$TARGET"
 fi
 
 echo

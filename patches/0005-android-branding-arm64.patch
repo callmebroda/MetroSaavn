@@ -1,8 +1,8 @@
 diff --git a/androidApp/build.gradle.kts b/androidApp/build.gradle.kts
-index 4a4ef43..79eb355 100644
+index 4a4ef43..6eab749 100644
 --- a/androidApp/build.gradle.kts
 +++ b/androidApp/build.gradle.kts
-@@ -261,17 +261,23 @@ android {
+@@ -261,17 +261,24 @@ android {
      }
  
      defaultConfig {
@@ -11,7 +11,8 @@ index 4a4ef43..79eb355 100644
          minSdk = 24
          targetSdk = 37
 -        versionCode = 156
-+        versionCode = 1
++        // MetroSaavn: CI stamps the run number so each build installs over the previous one.
++        versionCode = (project.findProperty("metrosaavnVersionCode") as String?)?.toIntOrNull() ?: 1
          versionName = appVersion
  
          testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -29,7 +30,7 @@ index 4a4ef43..79eb355 100644
          buildConfigField("String", "BUNDLED_LANGUAGE_TAGS", "\"${bundledLanguageTags.joinToString(",")}\"")
      }
  
-@@ -302,7 +308,7 @@ android {
+@@ -302,7 +309,7 @@ android {
              isMinifyEnabled = true
              isShrinkResources = true
              ndk.debugSymbolLevel = "FULL"
@@ -38,7 +39,7 @@ index 4a4ef43..79eb355 100644
              proguardFiles(
                  getDefaultProguardFile("proguard-android-optimize.txt"),
                  "proguard-rules.pro",
-@@ -325,7 +331,7 @@ android {
+@@ -325,7 +332,7 @@ android {
          }
          debug {
              applicationIdSuffix = ".debug"

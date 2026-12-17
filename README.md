@@ -107,6 +107,35 @@ rather than a hidden merge — without adopting their plugin runtime.
   goes to YouTube untouched. Queue, miniplayer, notification and Android Auto treat them like
   any other song.
 
+## Automation
+
+Every build resolves upstream itself instead of trusting a pinned file:
+
+1. **Resolve** — `scripts/upstream-latest.sh` asks GitHub for the newest Metrolist
+   *release* (falling back to the newest tag). Manual runs can pass any tag, branch or sha.
+   The nightly job compares it with `status.json` and skips the build when nothing moved.
+2. **Apply strictly** — `scripts/apply.sh --strict` applies every patch with `git apply
+   --3way`, refuses the fuzz fallback, then proves each patch by reversing it
+   (`git apply --reverse --check`). A patch that applied only approximately fails the build
+   instead of shipping a half-patched app.
+3. **Check compatibility** — `scripts/verify-compat.sh` asserts that every upstream symbol we
+   hook into still exists (`StreamResolver`, `PlaybackResource`, `SearchSummary`,
+   `getSearchSummary`, `SongStatusBadges`, `SongMenu`, the settings `switch(` DSL, and so on).
+   A refactor that would silently disable the integration stops the build with the exact
+   symbol that moved.
+4. **Build and verify the APK** — versionName is `<upstream>-ms.<run>`, versionCode is the run
+   number so installs update in place. Before upload the APK is checked: `arm64-v8a` only, and
+   the JioSaavn classes must be present in the dex.
+5. **Record** — `scripts/publish.sh` writes `status.json` (upstream, commit, build time, APK,
+   run link) and `upstream.ref`, commits them back with `[skip ci]`, and tries to update the
+   repository description.
+
+### Releases
+
+The publish job already contains the release step, but it is **off by default**: it runs only
+when the repository variable `AUTO_RELEASE` is `true`, or when a manual run sets
+`release: true`. Turning it on is a one-line change in repository settings, no code change.
+
 ## Updating upstream
 
 ```bash
