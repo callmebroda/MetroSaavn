@@ -140,9 +140,11 @@ Every build resolves upstream itself instead of trusting a pinned file:
 
 ### Releases
 
-The publish job already contains the release step, but it is **off by default**: it runs only
-when the repository variable `AUTO_RELEASE` is `true`, or when a manual run sets
-`release: true`. Turning it on is a one-line change in repository settings, no code change.
+Every successful build publishes a GitHub release tagged with the Metrolist version
+(`v14.1.0`, `v14.2.0`, ...). Rebuilding the same version replaces the APK asset instead of
+piling up releases, so the Releases page always holds the newest working build per upstream
+version. Opt out per run with `skip_release: true`, or globally with the repository variable
+`AUTO_RELEASE=false`.
 
 ## Updating upstream
 

@@ -141,7 +141,7 @@ internal object JioSaavnApi {
      * new_albums, charts, ...). Any list whose entries are playable songs becomes a section,
      * so new keys upstream adds show up without a code change.
      */
-    suspend fun home(limitPerSection: Int = 20): List<JioSaavnSection> =
+    suspend fun home(limitPerSection: Int = 12): List<JioSaavnSection> =
         runCatching {
             val body =
                 client
@@ -158,7 +158,8 @@ internal object JioSaavnApi {
                     }.bodyAsText()
             val root = json.parseToJsonElement(body).jsonObject
             buildList {
-                for ((key, value) in root) {
+                // Low-RAM devices: keep the browse payload small, six sections is plenty.
+                for ((key, value) in root.take(MAX_HOME_SECTIONS)) {
                     val array = value as? JsonArray ?: continue
                     val songs =
                         array.mapNotNull { element ->

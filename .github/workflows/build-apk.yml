@@ -6,8 +6,9 @@ on:
     paths-ignore:
       - '**.md'
   schedule:
-    # 03:00 IST daily: pick up a new Metrolist release and rebuild if it changed.
-    - cron: '30 21 * * *'
+    # Every 6 hours (03:00 / 09:00 / 15:00 / 21:00 IST). The resolve job skips the build
+    # when Metrolist has not released, so this costs a few seconds when nothing changed.
+    - cron: '30 21,3,9,15 * * *'
   workflow_dispatch:
     inputs:
       upstream_ref:
@@ -18,8 +19,8 @@ on:
         description: Build even if this upstream version was already built
         type: boolean
         default: false
-      release:
-        description: Publish a GitHub release for this build
+      skip_release:
+        description: Build without publishing a release
         type: boolean
         default: false
 
@@ -223,20 +224,30 @@ jobs:
           bash scripts/publish.sh "$REF" "$SHA" "$(ls dist/*.apk | head -1)" \
             "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
-      # Prepared but disabled: runs only when the repository variable AUTO_RELEASE is
-      # "true", or when a manual run sets release=true.
+      # Releases are on by default: every successful build publishes, and a rebuild of the
+      # same Metrolist version replaces the asset instead of piling up releases.
       - name: Publish release
-        if: ${{ inputs.release == true || vars.AUTO_RELEASE == 'true' }}
+        if: ${{ !inputs.skip_release && vars.AUTO_RELEASE != 'false' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REF: ${{ needs.resolve.outputs.ref }}
         run: |
           set -euo pipefail
-          TAG="${REF#v}-ms.${{ github.run_number }}"
+          TAG="$REF"
+          APK=$(ls dist/*.apk | head -1)
+          VERSION="$(basename "$APK" .apk)"
+          NOTES="MetroSaavn build on Metrolist ${REF}.
+
+- JioSaavn as a second source: chips under the search bar (All sources / YouTube Music / JioSaavn)
+- Source badges on rows, JioSaavn browse home, JioSaavn radio, 96/160/320 kbps picker
+- arm64-v8a only, minified release build
+
+APK: ${VERSION}.apk
+Built from run ${{ github.run_id }}."
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "release $TAG already exists"
-            exit 0
+            echo "release $TAG exists; replacing the APK"
+            gh release upload "$TAG" "$APK" --clobber
+            gh release edit "$TAG" --notes "$NOTES"
+          else
+            gh release create "$TAG" "$APK" --title "MetroSaavn ${REF}" --notes "$NOTES"
           fi
-          gh release create "$TAG" dist/*.apk \
-            --title "MetroSaavn ${REF} (ms.${{ github.run_number }})" \
-            --notes "MetroSaavn build on Metrolist ${REF}. JioSaavn as a second source: chips under the search bar (All sources / YouTube Music / JioSaavn), source badges on rows, 320 kbps streaming, arm64-v8a only."
