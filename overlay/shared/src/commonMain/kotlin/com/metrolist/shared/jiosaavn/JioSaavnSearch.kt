@@ -16,25 +16,49 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.withTimeoutOrNull
 
-internal object JioSaavnSearch {
+object JioSaavnSearch {
     const val SECTION_TITLE: String = "JioSaavn"
 
     private const val TAG = "JioSaavnSearch"
     private const val RESULT_LIMIT = 20
-    private const val SEARCH_TIMEOUT_MS = 5_000L
+    private const val SEARCH_TIMEOUT_MS = 15_000L
 
     private val repository = JioSaavnRepository()
+
+    /** Last failure, shown in the UI so a silent zero-result search is diagnosable. */
+    var lastError: String? = null
+        private set
+
+    /** How many songs the last merged search returned. */
+    var lastCount: Int = 0
+        private set
 
     val isEnabled: Boolean get() = Settings.shared.jioSaavnSearch
 
     suspend fun songs(query: String): List<SongItem> {
-        if (!isEnabled || query.isBlank()) return emptyList()
-        return runCatching {
-            // A slow or blocked JioSaavn must never hold up the YouTube results.
-            withTimeoutOrNull(SEARCH_TIMEOUT_MS) { repository.searchSongs(query, RESULT_LIMIT) }
-        }.onFailure { Logger.w(TAG, "search failed for '$query'", it) }
-            .getOrNull()
-            .orEmpty()
+        if (!isEnabled || query.isBlank()) {
+            lastCount = 0
+            lastError = if (!isEnabled) "disabled in settings" else null
+            return emptyList()
+        }
+        var attempt = 0
+        while (attempt < 2) {
+            attempt += 1
+            val result =
+                runCatching {
+                    // A slow or blocked JioSaavn must never hold up the YouTube results.
+                    withTimeoutOrNull(SEARCH_TIMEOUT_MS) { repository.searchSongs(query, RESULT_LIMIT) }
+                }.onFailure { Logger.w(TAG, "search failed for '$query' (attempt $attempt)", it) }
+                    .getOrNull()
+            if (result != null) {
+                lastCount = result.size
+                lastError = if (result.isEmpty()) "no matches" else null
+                return result
+            }
+        }
+        lastCount = 0
+        lastError = "timed out or unreachable"
+        return emptyList()
     }
 }
 

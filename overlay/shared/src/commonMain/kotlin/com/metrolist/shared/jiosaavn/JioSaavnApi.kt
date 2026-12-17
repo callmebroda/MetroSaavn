@@ -58,6 +58,9 @@ internal object JioSaavnApi {
                         parameter("n", limit.toString())
                         parameter("p", "1")
                         header("User-Agent", USER_AGENT)
+                        header("Accept", "application/json, text/plain, */*")
+                        header("Referer", "https://www.jiosaavn.com/")
+                        header("Accept-Language", "en-IN,en;q=0.9")
                     }.bodyAsText()
             json.decodeFromString<JioSaavnSearchResponse>(body).results.filter { it.id.isNotBlank() }
         }.getOrElse {

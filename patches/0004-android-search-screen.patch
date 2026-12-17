@@ -1,5 +1,5 @@
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
-index 0afeadb..3100182 100644
+index 0afeadb..2eacbaa 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
 @@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.widthIn
@@ -10,16 +10,38 @@ index 0afeadb..3100182 100644
  import androidx.compose.material3.FloatingActionButton
  import androidx.compose.material3.Icon
  import androidx.compose.material3.MaterialTheme
-@@ -133,6 +134,8 @@ import com.metrolist.shared.ui.navigation.PredictiveNavigationContent
+@@ -133,6 +134,9 @@ import com.metrolist.shared.ui.navigation.PredictiveNavigationContent
  import com.metrolist.shared.ui.navigation.Screen
  import com.metrolist.shared.ui.screens.SearchScreen
  import com.metrolist.shared.ui.screens.searchScreenText
++import com.metrolist.shared.jiosaavn.JioSaavnSearch
 +import com.metrolist.shared.jiosaavn.isJioSaavnSongId
 +import com.metrolist.shared.jiosaavn.jioSaavnShareUrl
  import com.metrolist.shared.utils.ShareUrls
  import com.metrolist.shared.utils.parseYouTubeStartPositionMs
  import com.metrolist.shared.utils.parseYouTubeUrl
-@@ -591,6 +594,30 @@ fun SearchScreen(
+@@ -287,6 +291,20 @@ fun SearchScreen(
+         searchViewModel.shared.refreshSearchHistory()
+     }
+ 
++    // MetroSaavn: if JioSaavn is on but contributed nothing, say so instead of failing silently.
++    LaunchedEffect(searchUiState.isSearching, searchUiState.query, isQuerySubmitted) {
++        if (!isQuerySubmitted || searchUiState.isSearching || searchUiState.query.isBlank()) return@LaunchedEffect
++        if (!Settings.shared.jioSaavnSearch) return@LaunchedEffect
++        val contributed =
++            searchUiState.searchSummary?.summaries.orEmpty()
++                .flatMap { it.items }
++                .any { it.id.isJioSaavnSongId() }
++        if (!contributed) {
++            val reason = JioSaavnSearch.lastError ?: "no results"
++            Toast.makeText(context, "JioSaavn: $reason", Toast.LENGTH_LONG).show()
++        }
++    }
++
+     val routeYouTubeUrl: (String) -> Boolean = { text ->
+         dismissKeyboardAndFocus()
+         when (val parsed = parseYouTubeUrl(text)) {
+@@ -591,6 +609,30 @@ fun SearchScreen(
                      )
                  }
              }
@@ -50,7 +72,7 @@ index 0afeadb..3100182 100644
          }
      }
  
-@@ -608,7 +635,7 @@ fun SearchScreen(
+@@ -608,7 +650,7 @@ fun SearchScreen(
                  val shareIntent =
                      Intent(Intent.ACTION_SEND).apply {
                          type = "text/plain"
