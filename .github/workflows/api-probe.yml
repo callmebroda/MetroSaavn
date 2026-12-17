@@ -63,3 +63,25 @@ jobs:
               print("details artistMap type:", type(v['more_info'].get('artistMap')).__name__)
           print("auth keys:", sorted(json.load(open('/tmp/auth.json')).keys()))
           EOF
+      - name: CDN fetch test
+        run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+          URL=$(python3 -c "import json;print(json.load(open('/tmp/auth.json'))['auth_url'])")
+          echo "url host: $(echo "$URL" | cut -d/ -f3)"
+          echo "--- plain UA ---"
+          curl -s -o /tmp/a.bin -D /tmp/a.hdr -w "status=%{http_code} type=%{content_type} size=%{size_download}\n" -A "$UA" -r 0-200000 "$URL"
+          echo "--- UA + Referer ---"
+          curl -s -o /tmp/b.bin -D /tmp/b.hdr -w "status=%{http_code} type=%{content_type} size=%{size_download}\n" -A "$UA" -e "https://www.jiosaavn.com/" -r 0-200000 "$URL"
+          head -5 /tmp/a.hdr
+          echo "--- range supported? ---"
+          grep -i "accept-ranges\|content-range" /tmp/a.hdr | head -3
+      - name: Home API candidates
+        run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+          for call in content.getBrowseModules webapi.getLaunchData content.getHomepageData page.getHomepageData; do
+            echo "=== $call"
+            curl -s -A "$UA" -e "https://www.jiosaavn.com/" \
+              "https://www.jiosaavn.com/api.php?__call=$call&_format=json&_marker=0&api_version=4&ctx=android&cc=in" \
+              -o /tmp/home.json -w "status=%{http_code} bytes=%{size_download}\n"
+            head -c 400 /tmp/home.json; echo
+          done
