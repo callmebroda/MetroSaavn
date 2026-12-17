@@ -63,8 +63,16 @@ suspend fun SearchResultPage.withJioSaavn(query: String): SearchResultPage {
 }
 
 /** Share link for a JioSaavn row; the perma URL is carried in [SongItem.endpointParams]. */
-fun SongItem.jioSaavnShareUrl(): String {
-    val permaUrl = endpointParams
+fun SongItem.jioSaavnShareUrl(): String = jioSaavnShareUrl(title, endpointParams)
+
+/**
+ * Share link built from just a title, for call sites that hold a UI model rather than a
+ * [SongItem]. Falls back to a JioSaavn search URL because song ids are not linkable alone.
+ */
+fun jioSaavnShareUrl(
+    title: String,
+    permaUrl: String? = null,
+): String {
     if (permaUrl != null && permaUrl.startsWith("https://")) return permaUrl
     val encoded = title.replace("%", "%25").replace(" ", "%20").replace("#", "%23").replace("&", "%26")
     return "https://www.jiosaavn.com/search/$encoded"

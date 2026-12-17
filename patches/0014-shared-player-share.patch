@@ -1,13 +1,22 @@
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
-index 309986e..6de075b 100644
+index 309986e..9cf47bf 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
-@@ -1274,19 +1274,19 @@ class PlayerViewModel(
+@@ -71,6 +71,8 @@ import com.metrolist.shared.state.SongLikeState
+ import com.metrolist.shared.state.SongMetadataState
+ import com.metrolist.shared.ui.theme.DefaultThemeColor
+ import com.metrolist.shared.utils.Logger
++import com.metrolist.shared.jiosaavn.isJioSaavnSongId
++import com.metrolist.shared.jiosaavn.jioSaavnShareUrl
+ import com.metrolist.shared.utils.ShareUrls
+ import com.metrolist.shared.utils.collectLatestWhileVisible
+ import com.metrolist.shared.youtube.playback.PlaybackEventKind
+@@ -1274,24 +1276,25 @@ class PlayerViewModel(
  
      fun shareSong() {
          val song = _uiState.value.currentSong ?: return
 -        platform.shareText(ShareUrls.song(song.id))
-+        platform.shareText(ShareUrls.song(song))
++        platform.shareText(songShareUrl(song.id, song.title))
      }
  
      fun shareSong(song: SongItem) {
@@ -18,11 +27,21 @@ index 309986e..6de075b 100644
      fun copySongLink(): String? {
          val song = _uiState.value.currentSong ?: return null
 -        return copySongLink(song.id)
-+        return copySongLink(song)
++        return songShareUrl(song.id, song.title).takeIf { platform.copyText(it) }
      }
  
 -    fun copySongLink(song: SongItem): String? = copySongLink(song.id)
 +    fun copySongLink(song: SongItem): String? = ShareUrls.song(song).takeIf { platform.copyText(it) }
  
-     private fun copySongLink(songId: String): String? {
-         val url = ShareUrls.song(songId)
+-    private fun copySongLink(songId: String): String? {
+-        val url = ShareUrls.song(songId)
+-        return url.takeIf { platform.copyText(it) }
+-    }
++    /** JioSaavn rows share their own service link; everything else stays on YouTube Music. */
++    private fun songShareUrl(
++        songId: String,
++        title: String,
++    ): String = if (songId.isJioSaavnSongId()) jioSaavnShareUrl(title) else ShareUrls.song(songId)
+ 
+     fun toggleShuffle() {
+         playerConnection.toggleShuffle()
