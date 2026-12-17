@@ -65,6 +65,24 @@ upstream tree instead, pass `--keep-full` (or set `KEEP_FULL=1`).
 Playback quality is always the highest JioSaavn serves (320 kbps). There is no download
 support, by design.
 
+## Choosing a source
+
+Search carries a source selector under the search bar:
+
+```
+[ All sources ] [ YouTube Music ] [ JioSaavn ]
+```
+
+- **All sources** — YouTube Music's sections as usual, plus a JioSaavn section, every row
+  badged with the source it came from.
+- **YouTube Music** — JioSaavn is not queried at all.
+- **JioSaavn** — the results are JioSaavn only; YouTube sections are suppressed.
+
+The choice is stored in `Settings.searchSource` and re-runs the current query when switched.
+Settings → Content → **Sources → JioSaavn** decides whether that source exists at all.
+This mirrors how multi-source players such as MetroFuse treat sources — a first-class choice
+rather than a hidden merge — without adopting their plugin runtime.
+
 ## How the two sources behave together
 
 - **One search, two sources.** A query returns YouTube Music's sections as before, plus a
