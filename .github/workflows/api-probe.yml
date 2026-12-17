@@ -112,3 +112,25 @@ jobs:
               --data-urlencode "ctx=web6dot0" --data-urlencode "_marker=0" -o /tmp/q.json -w "bitrate=$br http=%{http_code} " 
             python3 -c "import json;u=json.load(open('/tmp/q.json')).get('auth_url','');print('file=',u.split('?')[0].rsplit('/',1)[-1])"
           done
+      - name: Lyrics endpoints
+        run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+          LID=$(python3 -c "import json;d=json.load(open('/tmp/details.json'));v=list(d.values())[0];mi=v.get('more_info',{});print(mi.get('lyrics_id',''))")
+          echo "lyrics_id in details: '${LID}'"
+          echo "=== lyrics.getLyrics with that id"
+          curl -s -A "$UA" -e "https://www.jiosaavn.com/" \
+            "https://www.jiosaavn.com/api.php?__call=lyrics.getLyrics&lyrics_id=$LID&ctx=web6dot0&api_version=4&_format=json&_marker=0" \
+            -w "\nhttp=%{http_code} bytes=%{size_download}\n" | head -c 700
+          echo
+          echo "=== song.getLyrics by title/artist"
+          curl -s -A "$UA" -e "https://www.jiosaavn.com/" -G "https://www.jiosaavn.com/api.php" \
+            --data-urlencode "__call=song.getLyrics" --data-urlencode "api_version=4" \
+            --data-urlencode "_format=json" --data-urlencode "ctx=web6dot0" --data-urlencode "_marker=0" \
+            --data-urlencode "title=Kesariya" --data-urlencode "artist=Arijit Singh" \
+            -w "\nhttp=%{http_code} bytes=%{size_download}\n" | head -c 700
+          echo
+          echo "=== song.getDetails lyrics_id probe (second song)"
+          ID2=$(python3 -c "import json;print(json.load(open('/tmp/search.json'))['results'][1]['id'])")
+          curl -s -A "$UA" -e "https://www.jiosaavn.com/" \
+            "https://www.jiosaavn.com/api.php?__call=song.getDetails&cc=in&_marker=0&_format=json&api_version=4&ctx=android&pids=$ID2" \
+            | python3 -c "import json,sys;d=json.load(sys.stdin);v=list(d.values())[0];mi=v['more_info'];print('has_lyrics=',mi.get('has_lyrics'),'lyrics_id=',mi.get('lyrics_id'),'snippet=',(mi.get('lyrics_snippet') or '')[:60])"
