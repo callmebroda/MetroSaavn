@@ -122,6 +122,29 @@ jobs:
           echo "apk=MetroSaavn-${TAG}-arm64-ms.${{ github.run_number }}.apk" >> "$GITHUB_OUTPUT"
           echo "Building versionName $VERSION (versionCode ${{ github.run_number }})"
 
+      - name: Restore signing keystore
+        uses: actions/cache@v4
+        with:
+          path: ~/metrosaavn-signing
+          key: metrosaavn-signing-v1
+
+      - name: Prepare signing
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/metrosaavn-signing"
+          if [ ! -f "$HOME/metrosaavn-signing/metrosaavn.jks" ]; then
+            keytool -genkeypair -v -keystore "$HOME/metrosaavn-signing/metrosaavn.jks" \
+              -alias metrosaavn -keyalg RSA -keysize 4096 -validity 10000 \
+              -storepass metrosaavn -keypass metrosaavn \
+              -dname "CN=MetroSaavn, O=MetroSaavn, C=IN"
+          fi
+          {
+            echo "KEYSTORE_PATH=$HOME/metrosaavn-signing/metrosaavn.jks"
+            echo "KEYSTORE_PASSWORD=metrosaavn"
+            echo "KEY_ALIAS=metrosaavn"
+            echo "KEY_PASSWORD=metrosaavn"
+          } >> "$GITHUB_ENV"
+
       - name: Cache Gradle
         uses: actions/cache@v4
         with:
@@ -133,12 +156,12 @@ jobs:
             gradle-${{ runner.os }}-${{ needs.resolve.outputs.ref }}-
             gradle-${{ runner.os }}-
 
-      - name: Build debug APK (arm64-v8a)
+      - name: Build release APK (arm64-v8a)
         working-directory: .upstream
         run: |
           set -euo pipefail
           chmod +x gradlew
-          ./gradlew :androidApp:assembleDebug --no-daemon --stacktrace \
+          ./gradlew :androidApp:assembleRelease -x lintVitalRelease --no-daemon --stacktrace \
             --max-workers="$(nproc)" \
             "-PappVersion=${{ steps.version.outputs.tag }}" \
             "-PmetrosaavnVersionCode=${{ github.run_number }}" \
@@ -148,7 +171,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          SRC_APK=$(find .upstream/androidApp/build/outputs/apk/debug -name '*.apk' | head -1)
+          SRC_APK=$(find .upstream/androidApp/build/outputs/apk/release -name '*.apk' | head -1)
           test -n "$SRC_APK"
           cp "$SRC_APK" "dist/${{ steps.version.outputs.apk }}"
           ls -lh dist

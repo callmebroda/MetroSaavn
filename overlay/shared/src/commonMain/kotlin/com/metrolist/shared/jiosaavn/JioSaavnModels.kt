@@ -56,3 +56,9 @@ internal data class JioSaavnArtist(
     val role: String? = null,
     val image: String? = null,
 )
+
+/** One row of the JioSaavn home screen: a titled list of playable songs. */
+data class JioSaavnSection(
+    val title: String,
+    val songs: List<com.metrolist.shared.model.SongItem>,
+)

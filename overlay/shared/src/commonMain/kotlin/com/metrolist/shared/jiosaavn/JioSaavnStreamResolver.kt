@@ -12,6 +12,7 @@ import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackFailureCategory
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.playback.PlaybackNetworkState
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -63,8 +64,9 @@ class JioSaavnStreamResolver(
         }
 
     private suspend fun jioSaavnResource(videoId: String): PlaybackResource? {
+        val bitrate = Settings.shared.jioSaavnQuality.ifBlank { JioSaavnApi.BITRATE_320 }
         val url =
-            runCatching { repository.streamUrl(videoId) }
+            runCatching { repository.streamUrl(videoId, bitrate) }
                 .onFailure { Logger.e(TAG, "stream resolution failed for $videoId", it) }
                 .getOrNull()
                 ?: return null
@@ -72,11 +74,17 @@ class JioSaavnStreamResolver(
         return PlaybackResource(
             videoId = videoId,
             url = url,
-            headers = emptyMap(),
+            // The JioSaavn CDN answers 403 to anything without a jiosaavn.com referer.
+            headers =
+                mapOf(
+                    "Referer" to JioSaavnApi.CDN_REFERER,
+                    "User-Agent" to "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+                    "Accept" to "*/*",
+                ),
             loudnessDb = null,
             expiresAt = null,
             mimeType = "audio/mp4",
-            bitrate = 320_000,
+            bitrate = bitrate.toIntOrNull()?.times(1000),
             clientName = CLIENT_NAME,
             profileId = CLIENT_NAME,
             // The CDN serves plain range requests; no bounded-range contract is needed.

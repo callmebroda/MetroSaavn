@@ -97,6 +97,14 @@ rather than a hidden merge — without adopting their plugin runtime.
   work against a catalogue YouTube does not have. Play next, add to queue, add to playlist,
   like, share and details keep working. Artist and album names still show on the row, they
   just are not links into an empty YouTube page.
+- **Quality is real.** JioSaavn chips for 96 / 160 / 320 kbps in the JioSaavn screen, stored in
+  `Settings.jioSaavnQuality` and sent as the `bitrate` of the token request, so the CDN URL is
+  actually the chosen bitrate. 320 is the default.
+- **The CDN needs a referer.** JioSaavn's CDN answers `403` to requests without
+  `Referer: https://www.jiosaavn.com/`, so the resolved stream carries that header (plus a
+  browser user agent) into ExoPlayer.
+- **A real home.** The JioSaavn screen opens on browse sections built from JioSaavn's launch
+  payload (trending, new releases, charts, ...), each a playable queue, and falls back to search.
 - **Share links stay on JioSaavn.** `ShareUrls.song(song)` gained a source-aware overload, so
   sharing from search, the player, the library and the shared mobile menu all produce the
   JioSaavn perma link instead of a broken `music.youtube.com/watch?v=jiosaavn:...` URL.

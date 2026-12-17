@@ -24,7 +24,14 @@ class JioSaavnRepository {
         limit: Int = 30,
     ): List<SongItem> = JioSaavnApi.search(query, limit).map { it.toSongItem() }
 
-    suspend fun streamUrl(songId: String): String? = JioSaavnApi.getStreamUrl(songId.rawJioSaavnId())
+    suspend fun streamUrl(
+        songId: String,
+        bitrate: String = JioSaavnApi.BITRATE_320,
+    ): String? = JioSaavnApi.getStreamUrl(songId.rawJioSaavnId(), bitrate)
+
+    suspend fun home(): List<JioSaavnSection> = JioSaavnApi.home().map { section ->
+        section.copy(songs = section.songs.map { it.toSongItem() })
+    }
 }
 
 internal fun JioSaavnSong.toSongItem(): SongItem {

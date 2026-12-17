@@ -1,8 +1,8 @@
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
-index 110d335..48b7d5b 100644
+index 110d335..1a7a8d7 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
-@@ -637,6 +637,10 @@ class Settings(
+@@ -637,6 +637,12 @@ class Settings(
  
      var pauseListenHistory by preference(false)
      var pauseSearchHistory by preference(false)
@@ -10,10 +10,12 @@ index 110d335..48b7d5b 100644
 +    // jioSaavnSearch = the source is available at all; searchSource = which source(s) a search uses.
 +    var jioSaavnSearch by preference(true)
 +    var searchSource by preference(SEARCH_SOURCE_ALL)
++    // "96", "160" or "320" kbps; passed to the JioSaavn token request.
++    var jioSaavnQuality by preference("320")
      var hideRecentSearches by preference(HideRecentSearchesKey, false)
      var searchHistory by preference("")
      var recentPlayedSearchSongsJson by preference(RecentPlayedSearchSongsJsonKey, "")
-@@ -1606,3 +1610,8 @@ private fun legacyValue(
+@@ -1606,3 +1612,8 @@ private fun legacyValue(
      }
  
  private fun legacyBoolean(value: Any): Boolean? = value as? Boolean ?: (value as? String)?.toBooleanStrictOrNull()

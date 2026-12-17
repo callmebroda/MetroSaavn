@@ -17,6 +17,7 @@ import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
@@ -29,8 +30,13 @@ internal object JioSaavnApi {
     private const val USER_AGENT =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
-    /** Highest bitrate JioSaavn serves to the web client. */
-    private const val PREFERRED_BITRATE = "320"
+    /** Bitrates JioSaavn serves; the app exposes 96/160/320 in the quality picker. */
+    const val BITRATE_96 = "96"
+    const val BITRATE_160 = "160"
+    const val BITRATE_320 = "320"
+
+    /** The CDN refuses requests without a JioSaavn referer (Akamai 403), so playback needs both. */
+    const val CDN_REFERER = "https://www.jiosaavn.com/"
 
     private val json =
         Json {
@@ -96,7 +102,10 @@ internal object JioSaavnApi {
      * Resolves a signed, direct-playable CDN URL at the highest bitrate the service offers.
      * Returns null when the service refuses the request (geo block, removed track, token change).
      */
-    suspend fun getStreamUrl(songId: String): String? {
+    suspend fun getStreamUrl(
+        songId: String,
+        bitrate: String = BITRATE_320,
+    ): String? {
         val details = getSongDetails(songId) ?: return null
         val encryptedUrl = details.moreInfo?.encryptedMediaUrl?.takeIf { it.isNotBlank() } ?: return null
         return runCatching {
@@ -105,7 +114,7 @@ internal object JioSaavnApi {
                     .get(BASE_URL) {
                         parameter("__call", "song.generateAuthToken")
                         parameter("url", encryptedUrl)
-                        parameter("bitrate", PREFERRED_BITRATE)
+                        parameter("bitrate", bitrate)
                         parameter("api_version", "4")
                         parameter("_format", "json")
                         parameter("ctx", "web6dot0")
@@ -126,6 +135,58 @@ internal object JioSaavnApi {
             null
         }
     }
+
+    /**
+     * Home sections for browsing: JioSaavn's launch payload is a map of lists (new_trending,
+     * new_albums, charts, ...). Any list whose entries are playable songs becomes a section,
+     * so new keys upstream adds show up without a code change.
+     */
+    suspend fun home(limitPerSection: Int = 20): List<JioSaavnSection> =
+        runCatching {
+            val body =
+                client
+                    .get(BASE_URL) {
+                        parameter("__call", "webapi.getLaunchData")
+                        parameter("_format", "json")
+                        parameter("_marker", "0")
+                        parameter("api_version", "4")
+                        parameter("ctx", "android")
+                        parameter("cc", "in")
+                        header("User-Agent", USER_AGENT)
+                        header("Accept", "application/json, text/plain, */*")
+                        header("Referer", CDN_REFERER)
+                    }.bodyAsText()
+            val root = json.parseToJsonElement(body).jsonObject
+            buildList {
+                for ((key, value) in root) {
+                    val array = value as? JsonArray ?: continue
+                    val songs =
+                        array.mapNotNull { element ->
+                            val obj = element as? JsonObject ?: return@mapNotNull null
+                            val song = runCatching { json.decodeFromJsonElement<JioSaavnSong>(obj) }.getOrNull()
+                            song?.takeIf { it.type == "song" && it.id.isNotBlank() }
+                        }
+                    if (songs.size >= 4) {
+                        add(JioSaavnSection(title = sectionTitle(key), songs = songs.take(limitPerSection)))
+                    }
+                }
+            }
+        }.getOrElse {
+            Logger.e(TAG, "home failed", it)
+            emptyList()
+        }
+
+    private fun sectionTitle(key: String): String =
+        when (key) {
+            "new_trending" -> "Trending now"
+            "new_albums" -> "New releases"
+            "charts" -> "Charts"
+            "artist_recos" -> "Because you listen"
+            "top_playlists" -> "Top playlists"
+            "featured_playlists" -> "Featured playlists"
+            "radio" -> "Radio stations"
+            else -> key.replace('_', ' ').replaceFirstChar { it.uppercase() }
+        }
 
     /** Older tokens come back on the 96 kbps "web" path; the aac host serves the full bitrate file. */
     private fun normalizeCdnUrl(url: String): String =

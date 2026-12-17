@@ -5,13 +5,14 @@
 
 package com.metrolist.android.ui.screens
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,6 +30,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,8 +46,9 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.shared.jiosaavn.JioSaavnRepository
 import com.metrolist.shared.jiosaavn.JioSaavnSearch
-import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.jiosaavn.JioSaavnSection
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.SongListItem
@@ -54,10 +57,8 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.launch
 
 /**
- * JioSaavn-only search. Rows are the same [SongListItem] the rest of the app uses and the
- * long-press menu is Metrolist's own [SongMenu], so a JioSaavn song behaves like any other.
- * Results also show up inside the normal Search screen; this screen is for browsing one
- * source on its own.
+ * The JioSaavn source on its own: a browse home (trending, new releases, charts) plus search,
+ * a working quality picker, and the same rows and long-press menu the rest of the app uses.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,10 +72,24 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var submittedQuery by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf<List<SongItem>>(emptyList()) }
+    var sections by remember { mutableStateOf<List<JioSaavnSection>>(emptyList()) }
     var isLoading by remember { mutableStateOf(false) }
+    var isLoadingHome by remember { mutableStateOf(true) }
     var hasSearched by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var homeError by remember { mutableStateOf<String?>(null) }
     var showSongMenu by remember { mutableStateOf<SongItem?>(null) }
+    var quality by remember { mutableStateOf(Settings.shared.jioSaavnQuality) }
+    var includeInSearch by remember { mutableStateOf(Settings.shared.jioSaavnSearch) }
+
+    LaunchedEffect(Unit) {
+        isLoadingHome = true
+        val outcome = runCatching { repository.home() }
+        isLoadingHome = false
+        outcome
+            .onSuccess { sections = it.filter { section -> section.songs.isNotEmpty() } }
+            .onFailure { homeError = "Could not load JioSaavn home." }
+    }
 
     fun runSearch(term: String) {
         val trimmed = term.trim()
@@ -97,11 +112,29 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
         }
     }
 
+    fun play(list: List<SongItem>, index: Int, title: String) {
+        playerConnection?.playQueue(songs = list, startIndex = index, queueTitle = title)
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("JioSaavn") },
-                navigationIcon = { TextButton(onClick = onNavigateBack) { Text("Back") } },
+                title = { Text(if (hasSearched) "JioSaavn · search" else "JioSaavn") },
+                navigationIcon = {
+                    TextButton(
+                        onClick = {
+                            if (hasSearched) {
+                                hasSearched = false
+                                query = ""
+                                submittedQuery = ""
+                                results = emptyList()
+                                errorMessage = null
+                            } else {
+                                onNavigateBack()
+                            }
+                        },
+                    ) { Text(if (hasSearched) "Home" else "Back") }
+                },
             )
         },
     ) { innerPadding ->
@@ -124,9 +157,25 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             )
 
-            var includeInSearch by remember { mutableStateOf(Settings.shared.jioSaavnSearch) }
+            // Source controls: quality is real (it is sent to the token request), not cosmetic.
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                listOf("96", "160", "320").forEach { option ->
+                    FilterChip(
+                        selected = quality == option,
+                        onClick = {
+                            quality = option
+                            Settings.shared.jioSaavnQuality = option
+                        },
+                        label = { Text("$option kbps") },
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -140,20 +189,13 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
                 )
             }
 
-            Text(
-                text = "Streams at the highest JioSaavn bitrate (320 kbps). Nothing is downloaded.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-
             Box(modifier = Modifier.fillMaxSize()) {
                 when {
                     isLoading && results.isEmpty() -> {
                         CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                     }
 
-                    errorMessage != null && results.isEmpty() -> {
+                    hasSearched && errorMessage != null && results.isEmpty() -> {
                         Text(
                             text = errorMessage.orEmpty(),
                             style = MaterialTheme.typography.bodyMedium,
@@ -161,9 +203,28 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
                         )
                     }
 
-                    !hasSearched -> {
+                    hasSearched -> {
+                        LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+                            itemsIndexed(results, key = { _, song -> song.id }) { index, song ->
+                                SongListItem(
+                                    song = song,
+                                    onClick = { play(results, index, "JioSaavn · $submittedQuery") },
+                                    onShowMenu = { showSongMenu = song },
+                                    isCurrent = currentSong?.id == song.id,
+                                    isPlaying = isPlaying,
+                                    showThumbnail = true,
+                                )
+                            }
+                        }
+                    }
+
+                    isLoadingHome -> {
+                        CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                    }
+
+                    sections.isEmpty() -> {
                         Text(
-                            text = "Search for a song, film or artist to play it from JioSaavn.",
+                            text = homeError ?: "Nothing to show from JioSaavn right now. Search above.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.align(Alignment.Center).padding(24.dp),
@@ -172,21 +233,30 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
 
                     else -> {
                         LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
-                            itemsIndexed(results, key = { _, song -> song.id }) { index, song ->
-                                SongListItem(
-                                    song = song,
-                                    onClick = {
-                                        playerConnection?.playQueue(
-                                            songs = results,
-                                            startIndex = index,
-                                            queueTitle = "JioSaavn · $submittedQuery",
-                                        )
-                                    },
-                                    onShowMenu = { showSongMenu = song },
-                                    isCurrent = currentSong?.id == song.id,
-                                    isPlaying = isPlaying,
-                                    showThumbnail = true,
-                                )
+                            sections.forEach { section ->
+                                item(key = "header-${section.title}") {
+                                    Text(
+                                        text = section.title,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+                                    )
+                                }
+                                itemsIndexed(
+                                    section.songs,
+                                    key = { _, song -> "${section.title}-${song.id}" },
+                                ) { index, song ->
+                                    SongListItem(
+                                        song = song,
+                                        onClick = { play(section.songs, index, "JioSaavn · ${section.title}") },
+                                        onShowMenu = { showSongMenu = song },
+                                        isCurrent = currentSong?.id == song.id,
+                                        isPlaying = isPlaying,
+                                        showThumbnail = true,
+                                    )
+                                }
+                                item(key = "gap-${section.title}") {
+                                    Box(Modifier.height(8.dp))
+                                }
                             }
                         }
                     }
