@@ -182,8 +182,9 @@ jobs:
           abis = {n.split('/')[1] for n in apk.namelist() if n.startswith('lib/')}
           assert abis == {'arm64-v8a'}, f"unexpected ABIs: {abis}"
           dex = b"".join(apk.read(n) for n in apk.namelist() if n.endswith('.dex'))
-          for symbol in (b"JioSaavnStreamResolver", b"JioSaavnSearch", b"MusicSourceSelectorKt"):
-              assert symbol in dex, f"missing {symbol.decode()} in the APK"
+          # R8 inlines Kotlin file facades even with -dontobfuscate, so check string markers.
+          for marker in (b"jiosaavn:", b"song.generateAuthToken", b"JioSaavn", b"All sources", b"kbps"):
+              assert marker in dex, f"missing {marker.decode()} in the APK"
           print("APK ok: arm64-v8a, JioSaavn classes present")
           EOF
 
