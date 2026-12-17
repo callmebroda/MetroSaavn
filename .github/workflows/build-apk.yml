@@ -236,14 +236,7 @@ jobs:
           TAG="$REF"
           APK=$(ls dist/*.apk | head -1)
           VERSION="$(basename "$APK" .apk)"
-          NOTES="MetroSaavn build on Metrolist ${REF}.
-
-- JioSaavn as a second source: chips under the search bar (All sources / YouTube Music / JioSaavn)
-- Source badges on rows, JioSaavn browse home, JioSaavn radio, 96/160/320 kbps picker
-- arm64-v8a only, minified release build
-
-APK: ${VERSION}.apk
-Built from run ${{ github.run_id }}."
+          NOTES=$(printf 'MetroSaavn build on Metrolist %s.\n\n- JioSaavn as a second source: chips under the search bar (All sources / YouTube Music / JioSaavn)\n- Source badges on rows, JioSaavn browse home, JioSaavn radio, 96/160/320 kbps picker\n- arm64-v8a only, minified release build\n\nAPK: %s.apk\nBuilt from run %s.' "$REF" "$VERSION" "${{ github.run_id }}")
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "release $TAG exists; replacing the APK"
             gh release upload "$TAG" "$APK" --clobber

@@ -55,8 +55,17 @@ if [ -n "${GH_TOKEN:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; then
         echo "status.json already current"
     else
         git commit -q -m "build: upstream ${TAG} [skip ci]"
-        git push -q origin HEAD:main
-        echo "recorded build for ${TAG}"
+        # The branch may have moved while the APK was building; rebase before pushing.
+        for attempt in 1 2 3; do
+            if git pull --rebase --autostash -q origin main && git push -q origin HEAD:main; then
+                echo "recorded build for ${TAG}"
+                break
+            fi
+            echo "push attempt ${attempt} failed; retrying"
+            git rebase --abort 2>/dev/null || true
+            sleep 3
+        done
+        git rev-parse --abbrev-ref HEAD >/dev/null
     fi
 fi
 
