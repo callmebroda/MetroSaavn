@@ -186,6 +186,10 @@ jobs:
           # R8 inlines Kotlin file facades even with -dontobfuscate, so check string markers.
           for marker in (b"jiosaavn:", b"song.generateAuthToken", b"JioSaavn", b"All sources", b"kbps"):
               assert marker in dex, f"missing {marker.decode()} in the APK"
+          # No telemetry: the Sentry SDK must not be packaged at all.
+          assert b"io/sentry" not in dex, "Sentry classes are in the APK"
+          assert not [n for n in apk.namelist() if "sentry" in n.lower()], "Sentry native libs are in the APK"
+          print("no telemetry SDK present")
           print("APK ok: arm64-v8a, JioSaavn classes present")
           EOF
 

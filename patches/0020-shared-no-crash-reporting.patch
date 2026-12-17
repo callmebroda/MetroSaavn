@@ -1,0 +1,11 @@
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/CrashReporting.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/CrashReporting.kt
+index ab8a88a..3b0b887 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/utils/CrashReporting.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/utils/CrashReporting.kt
+@@ -2,4 +2,5 @@ package com.metrolist.shared.utils
+ 
+ import com.metrolist.shared.BuildConfig
+ 
+-fun isCrashReportingAvailable(appVersion: String = BuildConfig.APP_VERSION): Boolean = '+' !in appVersion
++// MetroSaavn ships no crash reporting: the Sentry SDK is not compiled in.
++fun isCrashReportingAvailable(appVersion: String = BuildConfig.APP_VERSION): Boolean = false
