@@ -1,5 +1,5 @@
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
-index 3d7f87c..a4da5da 100644
+index 3d7f87c..7bbb0ed 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 @@ -1,5 +1,6 @@
@@ -9,20 +9,42 @@ index 3d7f87c..a4da5da 100644
  import androidx.compose.runtime.snapshotFlow
  import com.metrolist.innertubex.InnerTube
  import com.metrolist.shared.auth.AuthManager
-@@ -937,6 +938,16 @@ class HomeViewModel(
+@@ -253,6 +254,8 @@ class HomeViewModel(
+     private val scope: CoroutineScope,
+     var likedSongsName: String,
+ ) {
++    // MetroSaavn: JioSaavn shelves survive refreshes; empty until the first fetch lands.
++    private var jioSaavnShelves: List<com.metrolist.shared.model.HomeSection> = emptyList()
+     val shelfCache = HomeShelfCache()
+ 
+     private val _uiState =
+@@ -937,6 +940,20 @@ class HomeViewModel(
                          val userPlaylistIds = userPlaylists.map { it.id.removePrefix("VL") }.toSet()
                          val sections = mergeAndDeduplicateHomeSections(rawCombined, userPlaylistIds)
  
-+                        // MetroSaavn: JioSaavn shelves load off the critical path. Home renders
-+                        // YouTube immediately and the shelves slot in when they arrive, so opening
-+                        // the app never waits on JioSaavn.
++                        // MetroSaavn: JioSaavn shelves are fetched off the critical path. The
++                        // first paint shows YouTube only; when the shelves arrive they are stored
++                        // and appended to whatever is on screen (and to every later refresh).
 +                        scope.launch {
 +                            val extra = jioSaavnHomeSections()
 +                            if (extra.isNotEmpty()) {
-+                                _uiState.update { state -> state.copy(sections = state.sections + extra) }
++                                jioSaavnShelves = extra
++                                _uiState.update { state ->
++                                    val withoutOurs = state.sections.filterNot { it.subtitle == "JioSaavn" }
++                                    state.copy(sections = withoutOurs + extra)
++                                }
 +                            }
 +                        }
 +
                          val heardInShortsIds = sections.heardInShortsItemIds()
                          val apiQuickPicks = findQuickPickSongs(sections)
                          val apiKeepListening = findSectionSongs(sections, "FEmusic_listen_again")
+@@ -1058,7 +1075,7 @@ class HomeViewModel(
+                                         .flatMap { it.items.filterIsInstance<PlaylistItem>() }
+                                         .distinctBy(::canonicalHomeItemId),
+                                 userPlaylists = userPlaylists,
+-                                sections = uncategorizedHomeSections(sections),
++                                sections = uncategorizedHomeSections(sections) + jioSaavnShelves,
+                                 recentlyPlayed = emptyList(),
+                             )
+                         val pinnedSpeedDial = if (isFiltered) emptyList() else localSpeedDial

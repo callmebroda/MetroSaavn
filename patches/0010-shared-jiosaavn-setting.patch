@@ -1,5 +1,5 @@
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
-index b7942d2..8cfdc8c 100644
+index b7942d2..f700e99 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
 @@ -670,6 +670,12 @@ class Settings(
@@ -15,7 +15,18 @@ index b7942d2..8cfdc8c 100644
      var hideRecentSearches by preference(HideRecentSearchesKey, false)
      var searchHistory by preference("")
      var recentPlayedSearchSongsJson by preference(RecentPlayedSearchSongsJsonKey, "")
-@@ -1673,3 +1679,8 @@ private fun legacyValue(
+@@ -692,7 +698,9 @@ class Settings(
+     var showUploadedPlaylist by preference(true)
+     var showCachedPlaylist by preference(true)
+ 
+-    var songCacheEnabled by preference(true)
++    // MetroSaavn: upstream turned whole-song caching on by default in 14.2.0, which makes a
++    // track look like it downloads before it plays. Off by default here; the setting still works.
++    var songCacheEnabled by preference(false)
+     var maxSongCacheSize by preference(1024)
+     var maxImageCacheSize by preference(512)
+     var audioCacheLocation by preference("INTERNAL")
+@@ -1673,3 +1681,8 @@ private fun legacyValue(
      }
  
  private fun legacyBoolean(value: Any): Boolean? = value as? Boolean ?: (value as? String)?.toBooleanStrictOrNull()

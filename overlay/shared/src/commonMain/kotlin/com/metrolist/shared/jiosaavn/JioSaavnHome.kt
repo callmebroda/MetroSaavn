@@ -9,6 +9,7 @@
 package com.metrolist.shared.jiosaavn
 
 import com.metrolist.shared.model.HomeSection
+import kotlinx.coroutines.delay
 import kotlin.time.Clock
 import com.metrolist.shared.settings.SEARCH_SOURCE_YTM
 import com.metrolist.shared.settings.Settings
@@ -21,6 +22,9 @@ private const val HOME_SECTION_LIMIT = 10
 
 /** How long the shelves stay fresh; a Home refresh inside this window costs no network. */
 private const val CACHE_TTL_MS = 15 * 60 * 1000L
+
+/** Keeps the JioSaavn fetch out of the cold-start window entirely. */
+private const val START_DELAY_MS = 1_500L
 
 private var cachedSections: Pair<Long, List<HomeSection>>? = null
 
@@ -39,6 +43,9 @@ suspend fun jioSaavnHomeSections(limit: Int = HOME_SECTION_LIMIT): List<HomeSect
     cachedSections?.let { (at, shelves) ->
         if (now - at < CACHE_TTL_MS) return shelves
     }
+
+    // Cold start: give the first frame and the first scroll room to settle before the burst.
+    delay(START_DELAY_MS)
 
     return runCatching {
         JioSaavnRepository().homeShelves(maxShelves = limit).map { section ->
