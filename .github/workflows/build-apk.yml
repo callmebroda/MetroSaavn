@@ -162,7 +162,8 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x gradlew
-          ./gradlew :androidApp:assembleFossRelease -x :androidApp:lintVitalFossRelease --no-daemon --stacktrace \
+          # --continue surfaces every Kotlin error in one run instead of stopping at the first module.
+          ./gradlew :androidApp:assembleFossRelease -x :androidApp:lintVitalFossRelease --no-daemon --stacktrace --continue \
             --max-workers="$(nproc)" \
             "-PappVersion=${{ steps.version.outputs.tag }}" \
             "-PmetrosaavnVersionCode=${{ github.run_number }}" \
