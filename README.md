@@ -11,7 +11,7 @@ overlay/     new files, copied into the checkout (never conflict on sync)
 patches/     edits to upstream files, one concern per patch
 scripts/     apply.sh fetches upstream and layers the integration on top,
              then prune.sh trims the checkout to the Android build
-upstream.ref the Metrolist tag this build tracks
+upstream.ref the Metrolist tag this build tracks (currently v14.2.0)
 ```
 
 That split is the point: an upstream release is a one-line change to `upstream.ref`, so the
@@ -170,7 +170,7 @@ unpatched build.
 - App name: **MetroSaavn**
 - Application id: `com.broda.metrosaavn` (`com.broda.metrosaavn.debug` for debug builds)
 - ABI: `arm64-v8a` only
-- Upstream's self-updater is disabled so it cannot offer Metrolist builds
+- Builds the upstream **foss** flavor, which ships without Sentry, the self-updater or install permissions
 
 Kotlin namespaces stay `com.metrolist.*` on purpose: keeping them means the patches stay small
 and rebase cleanly against upstream.

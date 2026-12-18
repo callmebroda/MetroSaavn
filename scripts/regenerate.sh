@@ -38,9 +38,6 @@ declare -A PATCHES=(
     ["shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongDetailsContent.kt"]="0018-shared-details-source.patch"
     ["shared/src/commonMain/kotlin/com/metrolist/shared/discord/DiscordActivityBuilder.kt"]="0019-shared-discord-source.patch"
     ["shared/src/commonMain/kotlin/com/metrolist/shared/utils/CrashReporting.kt"]="0020-shared-no-crash-reporting.patch"
-    ["shared/src/jvmSharedMain/kotlin/com/metrolist/shared/utils/SentryReporting.kt"]="0021-shared-sentry-reporting-noop.patch"
-    ["shared/src/jvmSharedMain/kotlin/com/metrolist/shared/playback/SentryPlaybackErrorReporter.kt"]="0022-shared-sentry-playback-noop.patch"
-    ["androidApp/src/release/kotlin/com/metrolist/android/utils/SentryManager.kt"]="0023-android-sentry-manager-noop.patch"
 )
 
 cd "$WORK"

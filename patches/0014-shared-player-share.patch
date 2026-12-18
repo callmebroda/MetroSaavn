@@ -1,60 +1,15 @@
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
-index 309986e..367f089 100644
+index b9255b2..a191a92 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/PlayerViewModel.kt
-@@ -71,6 +71,8 @@ import com.metrolist.shared.state.SongLikeState
- import com.metrolist.shared.state.SongMetadataState
- import com.metrolist.shared.ui.theme.DefaultThemeColor
- import com.metrolist.shared.utils.Logger
+@@ -1,5 +1,6 @@
+ package com.metrolist.shared.viewmodels
+ 
 +import com.metrolist.shared.jiosaavn.isJioSaavnSongId
-+import com.metrolist.shared.jiosaavn.jioSaavnShareUrl
- import com.metrolist.shared.utils.ShareUrls
- import com.metrolist.shared.utils.collectLatestWhileVisible
- import com.metrolist.shared.youtube.playback.PlaybackEventKind
-@@ -1274,24 +1276,25 @@ class PlayerViewModel(
- 
-     fun shareSong() {
-         val song = _uiState.value.currentSong ?: return
--        platform.shareText(ShareUrls.song(song.id))
-+        platform.shareText(songShareUrl(song.id, song.title))
-     }
- 
-     fun shareSong(song: SongItem) {
--        platform.shareText(ShareUrls.song(song.id))
-+        platform.shareText(ShareUrls.song(song))
-     }
- 
-     fun copySongLink(): String? {
-         val song = _uiState.value.currentSong ?: return null
--        return copySongLink(song.id)
-+        return songShareUrl(song.id, song.title).takeIf { platform.copyText(it) }
-     }
- 
--    fun copySongLink(song: SongItem): String? = copySongLink(song.id)
-+    fun copySongLink(song: SongItem): String? = ShareUrls.song(song).takeIf { platform.copyText(it) }
- 
--    private fun copySongLink(songId: String): String? {
--        val url = ShareUrls.song(songId)
--        return url.takeIf { platform.copyText(it) }
--    }
-+    /** JioSaavn rows share their own service link; everything else stays on YouTube Music. */
-+    private fun songShareUrl(
-+        songId: String,
-+        title: String,
-+    ): String = if (songId.isJioSaavnSongId()) jioSaavnShareUrl(title) else ShareUrls.song(songId)
- 
-     fun toggleShuffle() {
-         playerConnection.toggleShuffle()
-@@ -1386,6 +1389,8 @@ class PlayerViewModel(
-                 artist = song.artists,
-                 duration = song.duration,
-                 preferVideoProviders = isLiveLyricsVideo(song.musicVideoType, song.title),
-+                // JioSaavn has no lyrics API and its ids are not video ids: match on title/artist.
-+                ignoreVideoIdentity = song.id.isJioSaavnSongId(),
-             )
-         } catch (error: CancellationException) {
-             throw error
-@@ -1547,8 +1552,10 @@ class PlayerViewModel(
+ import androidx.compose.runtime.snapshotFlow
+ import androidx.compose.ui.graphics.Color
+ import coil3.ImageLoader
+@@ -1567,8 +1568,10 @@ class PlayerViewModel(
                                      onLyricsAvailable = onLyricsAvailable,
                                      isVideoContext = isVideo,
                                      preferVideoProviders =
@@ -67,12 +22,3 @@ index 309986e..367f089 100644
                                  )
                              }
                          }
-@@ -1560,7 +1567,7 @@ class PlayerViewModel(
-                     val mlxSongwriters = lyricsDoc?.song?.songwriters.orEmpty()
-                     if (!isCurrentLyricsRequest(songId, requestId)) return@launch
-                     if (mlxSongwriters.isEmpty()) {
--                        launch {
-+                        if (!songId.isJioSaavnSongId()) launch {
-                             val ytWriters = lyricsRepository.getSongwriters(songId)
-                             if (isCurrentLyricsRequest(songId, requestId) && ytWriters.isNotEmpty()) {
-                                 _uiState.value = _uiState.value.copy(lyricsSongwriters = ytWriters)

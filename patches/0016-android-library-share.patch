@@ -1,8 +1,8 @@
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LibraryScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LibraryScreen.kt
-index 9fb50d6..8fdc6af 100644
+index 0f38a3a..19e95f5 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LibraryScreen.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/LibraryScreen.kt
-@@ -628,7 +628,7 @@ fun LibraryScreen(
+@@ -670,7 +670,7 @@ fun LibraryScreen(
                      onPlayNext = { playerConnection?.addToQueue(item, playNext = true) },
                      onAddToQueue = { playerConnection?.addToQueue(item) },
                      onLike = { SongLikeState.toggleLike(item) },

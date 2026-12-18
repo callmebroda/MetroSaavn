@@ -1,8 +1,8 @@
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/SearchScreen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/SearchScreen.kt
-index ea1caec..7cf8e98 100644
+index 22e372f..d52e747 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/SearchScreen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/SearchScreen.kt
-@@ -132,6 +132,7 @@ fun SearchScreen(
+@@ -163,6 +163,7 @@ fun SearchScreen(
      showSearchBar: Boolean = true,
      searchBarEndPadding: Dp = 0.dp,
      onAlbumPlay: ((AlbumItem) -> Unit)? = null,
@@ -10,7 +10,7 @@ index ea1caec..7cf8e98 100644
  ) {
      val query = uiState.query
      val isQuerySubmitted = uiState.isQuerySubmitted
-@@ -179,6 +180,11 @@ fun SearchScreen(
+@@ -210,6 +211,11 @@ fun SearchScreen(
                      }
                  }
  

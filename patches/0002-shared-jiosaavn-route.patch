@@ -1,8 +1,8 @@
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/Screen.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/Screen.kt
-index 7d9931d..875dc12 100644
+index 49b2a18..52ee258 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/Screen.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/Screen.kt
-@@ -52,6 +52,9 @@ sealed class Screen : NavKey {
+@@ -53,6 +53,9 @@ sealed class Screen : NavKey {
          val mode: StatisticsPeriodMode = StatisticsPeriodMode.CONTINUOUS,
      ) : Screen()
  

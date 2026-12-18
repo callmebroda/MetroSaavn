@@ -1,8 +1,8 @@
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
-index 0afeadb..48f0318 100644
+index 41d3925..0bc3c11 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
-@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.widthIn
+@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.widthIn
  import androidx.compose.foundation.layout.windowInsetsPadding
  import androidx.compose.foundation.shape.RoundedCornerShape
  import androidx.compose.material3.ExperimentalMaterial3Api
@@ -10,7 +10,7 @@ index 0afeadb..48f0318 100644
  import androidx.compose.material3.FloatingActionButton
  import androidx.compose.material3.Icon
  import androidx.compose.material3.MaterialTheme
-@@ -133,6 +134,10 @@ import com.metrolist.shared.ui.navigation.PredictiveNavigationContent
+@@ -120,6 +121,10 @@ import com.metrolist.shared.ui.navigation.PredictiveNavigationContent
  import com.metrolist.shared.ui.navigation.Screen
  import com.metrolist.shared.ui.screens.SearchScreen
  import com.metrolist.shared.ui.screens.searchScreenText
@@ -21,7 +21,7 @@ index 0afeadb..48f0318 100644
  import com.metrolist.shared.utils.ShareUrls
  import com.metrolist.shared.utils.parseYouTubeStartPositionMs
  import com.metrolist.shared.utils.parseYouTubeUrl
-@@ -287,6 +292,20 @@ fun SearchScreen(
+@@ -274,6 +279,20 @@ fun SearchScreen(
          searchViewModel.shared.refreshSearchHistory()
      }
  
@@ -42,7 +42,7 @@ index 0afeadb..48f0318 100644
      val routeYouTubeUrl: (String) -> Boolean = { text ->
          dismissKeyboardAndFocus()
          when (val parsed = parseYouTubeUrl(text)) {
-@@ -566,6 +585,14 @@ fun SearchScreen(
+@@ -557,6 +576,14 @@ fun SearchScreen(
                          focusRequester = focusRequester,
                          searchBarEndPadding = searchBarEndPadding,
                          modifier = Modifier.fillMaxSize(),
@@ -57,7 +57,7 @@ index 0afeadb..48f0318 100644
                      )
                  }
              }
-@@ -591,6 +618,30 @@ fun SearchScreen(
+@@ -582,6 +609,30 @@ fun SearchScreen(
                      )
                  }
              }
@@ -88,7 +88,7 @@ index 0afeadb..48f0318 100644
          }
      }
  
-@@ -608,7 +659,7 @@ fun SearchScreen(
+@@ -599,7 +650,7 @@ fun SearchScreen(
                  val shareIntent =
                      Intent(Intent.ACTION_SEND).apply {
                          type = "text/plain"

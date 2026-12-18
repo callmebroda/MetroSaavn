@@ -1,16 +1,15 @@
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/SongMenu.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/SongMenu.kt
-index bec62c8..c18addb 100644
+index a35ec32..8fcafaa 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/SongMenu.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/SongMenu.kt
-@@ -31,6 +31,8 @@ import com.metrolist.shared.generated.resources.removed_dislike
- import com.metrolist.shared.generated.resources.share_song
- import com.metrolist.shared.generated.resources.song_updated
- import com.metrolist.shared.generated.resources.suggested_to_host
-+import com.metrolist.shared.jiosaavn.isJioSaavnSongId
+@@ -1,5 +1,7 @@
+ package com.metrolist.android.ui.menu
+ 
 +import com.metrolist.shared.jiosaavn.jioSaavnShareUrl
- import com.metrolist.shared.listentogether.ListenTogetherRoomRole
- import com.metrolist.shared.model.SongItem
- import com.metrolist.shared.model.editSongMetadata
++import com.metrolist.shared.jiosaavn.isJioSaavnSongId
+ import android.content.ClipData
+ import android.content.ClipboardManager
+ import android.content.Context
 @@ -106,6 +108,18 @@ fun SongMenu(
      var showEditDialog by remember { mutableStateOf(false) }
      var showDetails by remember(song.id) { mutableStateOf(false) }
@@ -30,7 +29,7 @@ index bec62c8..c18addb 100644
      val menuSheetState = rememberModalSheetState(confirmValueChange = { it != SheetValue.Hidden || !downloadAction.isConfirming() })
      val isTv = LocalIsTv.current
      val isMouseInput = LocalContextMenuAnchor.current.isMouseInput
-@@ -147,7 +161,14 @@ fun SongMenu(
+@@ -147,7 +161,13 @@ fun SongMenu(
                          Toast.LENGTH_SHORT,
                      ).show()
              },
@@ -40,13 +39,12 @@ index bec62c8..c18addb 100644
 +                    song.isPodcast || song.isLocal || song.id.startsWith("local_") -> null
 +                    // JioSaavn has no station API for us, but it does have a similar-songs feed.
 +                    song.id.isJioSaavnSongId() -> jioSaavnRadio
-+
 +                    else -> onStartRadio
 +                },
              onAddToPlaylist = {
                  if (onAddToPlaylist != null) {
                      onAddToPlaylist()
-@@ -161,7 +182,7 @@ fun SongMenu(
+@@ -161,7 +181,7 @@ fun SongMenu(
                      val intent =
                          Intent(Intent.ACTION_SEND).apply {
                              type = "text/plain"
@@ -55,7 +53,7 @@ index bec62c8..c18addb 100644
                          }
                      val chooser = Intent.createChooser(intent, shareSongText).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
                      context.startActivitySafely(chooser)
-@@ -170,7 +191,7 @@ fun SongMenu(
+@@ -170,7 +190,7 @@ fun SongMenu(
              onAltShare =
                  onAltShare ?: {
                      val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -64,7 +62,7 @@ index bec62c8..c18addb 100644
                      Unit
                  },
              onSuggestToHost = {
-@@ -180,7 +201,7 @@ fun SongMenu(
+@@ -180,7 +200,7 @@ fun SongMenu(
              onPlayNext = onPlayNext,
              onAddToQueue = onAddToQueue,
              onTogglePin = speedDialToggle.toggle,
@@ -73,7 +71,7 @@ index bec62c8..c18addb 100644
              onBlockArtist =
                  song.artists.firstOrNull { it.id != null }?.let { artist ->
                      {
-@@ -197,9 +218,9 @@ fun SongMenu(
+@@ -197,9 +217,9 @@ fun SongMenu(
              onRemove = onRemove,
              removeLabel = removeLabel,
              onShowDetails = showSongDetails,
@@ -83,6 +81,6 @@ index bec62c8..c18addb 100644
 +            onEdit = if (showEditAction && !song.id.isJioSaavnSongId()) ({ showEditDialog = true }) else null,
 +            onGoToArtist = onGoToArtist?.takeUnless { song.id.isJioSaavnSongId() },
 +            onGoToAlbum = onGoToAlbum?.takeUnless { song.id.isJioSaavnSongId() },
-             leadingPrimaryActions = leadingPrimaryActions,
-             trailingPrimaryActions = trailingPrimaryActions,
+             entryActions = entryActions,
              additionalActions =
+                 listOfNotNull(

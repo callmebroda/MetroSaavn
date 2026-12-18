@@ -1,47 +1,8 @@
 diff --git a/androidApp/build.gradle.kts b/androidApp/build.gradle.kts
-index 4a4ef43..bbac020 100644
+index a45e38c..0e82394 100644
 --- a/androidApp/build.gradle.kts
 +++ b/androidApp/build.gradle.kts
-@@ -181,7 +181,6 @@ plugins {
-     alias(libs.plugins.android.application)
-     alias(libs.plugins.compose.compiler)
-     alias(libs.plugins.kotlin.serialization)
--    alias(libs.plugins.sentry.android)
- }
- 
- java {
-@@ -224,28 +223,8 @@ val bundledLanguageTags =
-         .toList()
-         .also { require(it.isNotEmpty()) { "No bundled language resources were found" } }
- 
--sentry {
--    includeProguardMapping.set(true)
--    includeSourceContext.set(sentryAuthToken.isPresent)
--    autoUploadSourceContext.set(sentryAuthToken.isPresent)
--    autoUploadProguardMapping.set(sentryAuthToken.isPresent)
--    uploadNativeSymbols.set(sentryAuthToken.isPresent)
--    autoUploadNativeSymbols.set(sentryAuthToken.isPresent)
--    additionalSourceDirsForSourceContext.set(
--        setOf(
--            rootProject.file("shared/src/commonMain/kotlin").absolutePath,
--            rootProject.file("shared/src/androidMain/kotlin").absolutePath,
--        ),
--    )
--    autoInstallation {
--        enabled.set(false)
--    }
--    ignoredBuildTypes.set(setOf("debug", "benchmark", "izzy"))
--    tracingInstrumentation.enabled.set(false)
--    org.set("metrolistgroup")
--    projectName.set("metrolist-kmp")
--    authToken.set(sentryAuthToken)
--}
-+// MetroSaavn: no Sentry plugin, no Sentry SDK, no crash uploads.
-+
- 
- android {
-     namespace = "com.metrolist.android"
-@@ -261,17 +240,24 @@ android {
+@@ -267,15 +267,21 @@ android {
      }
  
      defaultConfig {
@@ -49,7 +10,7 @@ index 4a4ef43..bbac020 100644
 +        applicationId = "com.broda.metrosaavn"
          minSdk = 24
          targetSdk = 37
--        versionCode = 156
+-        versionCode = 157
 +        // MetroSaavn: CI stamps the run number so each build installs over the previous one.
 +        versionCode = (project.findProperty("metrosaavnVersionCode") as String?)?.toIntOrNull() ?: 1
          versionName = appVersion
@@ -63,35 +24,23 @@ index 4a4ef43..bbac020 100644
 +        }
 +
          buildConfigField("Long", "DISCORD_APP_ID", "1447278780795064401L")
--        buildConfigField("Boolean", "UPDATER_ENABLED", "true")
-+        // Upstream's self-updater would hand out Metrolist builds, so it stays off.
-+        buildConfigField("Boolean", "UPDATER_ENABLED", "false")
+         buildConfigField("Boolean", "UPDATER_ENABLED", "true")
          buildConfigField("String", "BUNDLED_LANGUAGE_TAGS", "\"${bundledLanguageTags.joinToString(",")}\"")
-     }
- 
-@@ -302,7 +288,7 @@ android {
+@@ -322,7 +328,7 @@ android {
              isMinifyEnabled = true
              isShrinkResources = true
              ndk.debugSymbolLevel = "FULL"
--            manifestPlaceholders["appLabel"] = "Metrolist"
+-            manifestPlaceholders["appLabel"] = "@string/app_name"
 +            manifestPlaceholders["appLabel"] = "MetroSaavn"
              proguardFiles(
                  getDefaultProguardFile("proguard-android-optimize.txt"),
                  "proguard-rules.pro",
-@@ -325,7 +311,7 @@ android {
+@@ -339,7 +345,7 @@ android {
          }
          debug {
              applicationIdSuffix = ".debug"
--            manifestPlaceholders["appLabel"] = "Metrolist KMP Debug"
+-            manifestPlaceholders["appLabel"] = "@string/app_name_debug"
 +            manifestPlaceholders["appLabel"] = "MetroSaavn Debug"
          }
      }
  
-@@ -488,7 +474,6 @@ dependencies {
-     implementation(libs.okhttp)
-     implementation(libs.splashscreen)
- 
--    releaseImplementation(libs.sentry.android.ndk)
- 
-     androidTestImplementation(libs.androidx.test.runner)
-     androidTestImplementation(libs.junit4)

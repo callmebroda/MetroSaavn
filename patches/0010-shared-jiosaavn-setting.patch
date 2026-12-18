@@ -1,8 +1,8 @@
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
-index 110d335..1a7a8d7 100644
+index b7942d2..8cfdc8c 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt
-@@ -637,6 +637,12 @@ class Settings(
+@@ -670,6 +670,12 @@ class Settings(
  
      var pauseListenHistory by preference(false)
      var pauseSearchHistory by preference(false)
@@ -15,7 +15,7 @@ index 110d335..1a7a8d7 100644
      var hideRecentSearches by preference(HideRecentSearchesKey, false)
      var searchHistory by preference("")
      var recentPlayedSearchSongsJson by preference(RecentPlayedSearchSongsJsonKey, "")
-@@ -1606,3 +1612,8 @@ private fun legacyValue(
+@@ -1673,3 +1679,8 @@ private fun legacyValue(
      }
  
  private fun legacyBoolean(value: Any): Boolean? = value as? Boolean ?: (value as? String)?.toBooleanStrictOrNull()
