@@ -31,6 +31,8 @@ class JioSaavnRepository {
 
     suspend fun home(): List<JioSaavnSection> = JioSaavnApi.home()
 
+    suspend fun homeCollections(): List<JioSaavnCollectionRef> = JioSaavnApi.homeCollections()
+
     suspend fun collection(
         kind: CollectionKind,
         id: String,

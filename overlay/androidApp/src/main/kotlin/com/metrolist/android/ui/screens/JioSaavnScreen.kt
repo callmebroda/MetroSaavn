@@ -16,9 +16,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -44,8 +47,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.shared.jiosaavn.JioSaavnCollection
+import com.metrolist.shared.jiosaavn.JioSaavnCollectionRef
 import com.metrolist.shared.jiosaavn.JioSaavnRepository
-import com.metrolist.shared.jiosaavn.JioSaavnSearch
 import com.metrolist.shared.jiosaavn.JioSaavnSection
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
@@ -57,8 +61,8 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.launch
 
 /**
- * The JioSaavn source on its own: a browse home (trending, new releases, charts) plus search,
- * a working quality picker, and the same rows and long-press menu the rest of the app uses.
+ * The JioSaavn source on its own: browse home (trending, new releases, charts and playlists),
+ * album/playlist pages opened from those charts, search, and a working quality picker.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,22 +77,42 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
     var submittedQuery by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf<List<SongItem>>(emptyList()) }
     var sections by remember { mutableStateOf<List<JioSaavnSection>>(emptyList()) }
+    var collections by remember { mutableStateOf<List<JioSaavnCollectionRef>>(emptyList()) }
+    var detail by remember { mutableStateOf<JioSaavnCollection?>(null) }
+    var loadingDetail by remember { mutableStateOf(false) }
+    var detailError by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(false) }
     var isLoadingHome by remember { mutableStateOf(true) }
     var hasSearched by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var homeError by remember { mutableStateOf<String?>(null) }
     var showSongMenu by remember { mutableStateOf<SongItem?>(null) }
     var quality by remember { mutableStateOf(Settings.shared.jioSaavnQuality) }
     var includeInSearch by remember { mutableStateOf(Settings.shared.jioSaavnSearch) }
 
     LaunchedEffect(Unit) {
         isLoadingHome = true
-        val outcome = runCatching { repository.home() }
-        isLoadingHome = false
-        outcome
+        runCatching { repository.home() }
             .onSuccess { sections = it.filter { section -> section.songs.isNotEmpty() } }
-            .onFailure { homeError = "Could not load JioSaavn home." }
+        runCatching { repository.homeCollections() }
+            .onSuccess { collections = it }
+        isLoadingHome = false
+    }
+
+    fun openCollection(ref: JioSaavnCollectionRef) {
+        loadingDetail = true
+        detailError = null
+        scope.launch {
+            val outcome = runCatching { repository.collection(ref.kind, ref.id) }
+            loadingDetail = false
+            outcome
+                .onSuccess { collection ->
+                    if (collection == null || collection.songs.isEmpty()) {
+                        detailError = "Could not open \"${ref.title}\"."
+                    } else {
+                        detail = collection
+                    }
+                }.onFailure { detailError = "Could not open \"${ref.title}\"." }
+        }
     }
 
     fun runSearch(term: String) {
@@ -116,24 +140,44 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
         playerConnection?.playQueue(songs = list, startIndex = index, queueTitle = title)
     }
 
+    val title =
+        when {
+            detail != null -> detail?.title.orEmpty()
+            hasSearched -> "JioSaavn · search"
+            else -> "JioSaavn"
+        }
+    val backLabel =
+        when {
+            detail != null -> "Back"
+            hasSearched -> "Home"
+            else -> "Back"
+        }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (hasSearched) "JioSaavn · search" else "JioSaavn") },
+                title = { Text(title) },
                 navigationIcon = {
                     TextButton(
                         onClick = {
-                            if (hasSearched) {
-                                hasSearched = false
-                                query = ""
-                                submittedQuery = ""
-                                results = emptyList()
-                                errorMessage = null
-                            } else {
-                                onNavigateBack()
+                            when {
+                                detail != null -> {
+                                    detail = null
+                                    detailError = null
+                                }
+
+                                hasSearched -> {
+                                    hasSearched = false
+                                    query = ""
+                                    submittedQuery = ""
+                                    results = emptyList()
+                                    errorMessage = null
+                                }
+
+                                else -> onNavigateBack()
                             }
                         },
-                    ) { Text(if (hasSearched) "Home" else "Back") }
+                    ) { Text(backLabel) }
                 },
             )
         },
@@ -157,7 +201,6 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             )
 
-            // Source controls: quality is real (it is sent to the token request), not cosmetic.
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -191,6 +234,32 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
 
             Box(modifier = Modifier.fillMaxSize()) {
                 when {
+                    loadingDetail -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+
+                    detailError != null -> {
+                        Text(
+                            text = detailError.orEmpty(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                        )
+                    }
+
+                    detail != null -> {
+                        val songs = detail?.songs.orEmpty()
+                        LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+                            itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
+                                SongListItem(
+                                    song = song,
+                                    onClick = { play(songs, index, "JioSaavn · ${detail?.title.orEmpty()}") },
+                                    onShowMenu = { showSongMenu = song },
+                                    isCurrent = currentSong?.id == song.id,
+                                    isPlaying = isPlaying,
+                                    showThumbnail = true,
+                                )
+                            }
+                        }
+                    }
+
                     isLoading && results.isEmpty() -> {
                         CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                     }
@@ -218,21 +287,33 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
                         }
                     }
 
-                    isLoadingHome -> {
-                        CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                    }
-
-                    sections.isEmpty() -> {
-                        Text(
-                            text = homeError ?: "Nothing to show from JioSaavn right now. Search above.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.align(Alignment.Center).padding(24.dp),
-                        )
-                    }
+                    isLoadingHome -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
 
                     else -> {
                         LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+                            if (collections.isNotEmpty()) {
+                                item(key = "browse-header") {
+                                    Text(
+                                        text = "Charts and playlists",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+                                    )
+                                }
+                                item(key = "browse-row") {
+                                    LazyRow(
+                                        contentPadding = PaddingValues(horizontal = 16.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        items(collections, key = { it.id }) { ref ->
+                                            AssistChip(
+                                                onClick = { openCollection(ref) },
+                                                label = { Text(ref.title) },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
                             sections.forEach { section ->
                                 item(key = "header-${section.title}") {
                                     Text(
@@ -256,6 +337,17 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
                                 }
                                 item(key = "gap-${section.title}") {
                                     Box(Modifier.height(8.dp))
+                                }
+                            }
+
+                            if (collections.isEmpty() && sections.isEmpty()) {
+                                item(key = "empty") {
+                                    Text(
+                                        text = "Nothing to show from JioSaavn right now. Search above.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(24.dp),
+                                    )
                                 }
                             }
                         }

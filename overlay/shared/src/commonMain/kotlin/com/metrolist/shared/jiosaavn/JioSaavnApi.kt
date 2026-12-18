@@ -137,6 +137,50 @@ internal object JioSaavnApi {
     }
 
     /**
+     * Charts, top playlists and new albums from the same launch payload, as tappable
+     * collection references. Their tracks are fetched only when one is opened.
+     */
+    suspend fun homeCollections(limit: Int = 20): List<JioSaavnCollectionRef> =
+        runCatching {
+            val body =
+                client
+                    .get(BASE_URL) {
+                        parameter("__call", "webapi.getLaunchData")
+                        parameter("_format", "json")
+                        parameter("_marker", "0")
+                        parameter("api_version", "4")
+                        parameter("ctx", "android")
+                        parameter("cc", "in")
+                        header("User-Agent", USER_AGENT)
+                        header("Referer", CDN_REFERER)
+                    }.bodyAsText()
+            val root = json.parseToJsonElement(body).jsonObject
+            buildList {
+                for (key in listOf("charts", "top_playlists", "new_albums")) {
+                    val array = root[key] as? JsonArray ?: continue
+                    for (element in array) {
+                        val obj = element as? JsonObject ?: continue
+                        val id = obj["id"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: continue
+                        val title = obj["title"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: continue
+                        val kind =
+                            when (obj["type"]?.jsonPrimitive?.contentOrNull) {
+                                "playlist" -> CollectionKind.PLAYLIST
+                                "album" -> CollectionKind.ALBUM
+                                else -> continue
+                            }
+                        add(JioSaavnCollectionRef(title = title.decodeHtml(), kind = kind, id = id))
+                    }
+                }
+            }.distinctBy { it.id }.take(limit)
+        }.getOrElse {
+            Logger.e(TAG, "home collections failed", it)
+            emptyList()
+        }
+
+    private fun String.decodeHtml(): String =
+        replace("&quot;", "\"").replace("&#039;", "'").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+
+    /**
      * Home sections for browsing: JioSaavn's launch payload is a map of lists (new_trending,
      * new_albums, charts, ...). Any list whose entries are playable songs becomes a section,
      * so new keys upstream adds show up without a code change.
@@ -282,6 +326,13 @@ internal object JioSaavnApi {
 }
 
 enum class CollectionKind { ALBUM, PLAYLIST, ARTIST }
+
+/** A browsable collection we have not fetched yet. */
+data class JioSaavnCollectionRef(
+    val title: String,
+    val kind: CollectionKind,
+    val id: String,
+)
 
 /** An album, playlist or artist page: a title and its songs. */
 data class JioSaavnCollection(
