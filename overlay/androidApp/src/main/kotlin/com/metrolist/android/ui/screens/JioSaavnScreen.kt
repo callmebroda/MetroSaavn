@@ -77,7 +77,7 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
     var submittedQuery by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf<List<SongItem>>(emptyList()) }
     var sections by remember { mutableStateOf<List<JioSaavnSection>>(emptyList()) }
-    var browse by remember { mutableStateOf<List<JioSaavnSection>>(emptyList()) }
+    var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
     var collections by remember { mutableStateOf<List<JioSaavnCollectionRef>>(emptyList()) }
     var detail by remember { mutableStateOf<JioSaavnCollection?>(null) }
     var loadingDetail by remember { mutableStateOf(false) }
@@ -90,15 +90,23 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
     var quality by remember { mutableStateOf(Settings.shared.jioSaavnQuality) }
     var includeInSearch by remember { mutableStateOf(Settings.shared.jioSaavnSearch) }
 
+    // Suggestions come from JioSaavn's autocomplete; nothing is shown when it returns nothing.
+    LaunchedEffect(query) {
+        suggestions =
+            if (query.trim().length >= 2 && !hasSearched) {
+                runCatching { repository.suggestions(query.trim()) }.getOrDefault(emptyList())
+            } else {
+                emptyList()
+            }
+    }
+
     LaunchedEffect(Unit) {
         isLoadingHome = true
         runCatching { repository.home() }
             .onSuccess { sections = it.filter { section -> section.songs.isNotEmpty() } }
         runCatching { repository.homeCollections() }
             .onSuccess { collections = it }
-        // Language and genre shelves; empty means the row stays hidden.
-        runCatching { repository.browseShelves() }
-            .onSuccess { browse = it }
+
         isLoadingHome = false
     }
 
@@ -204,6 +212,23 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
                 keyboardActions = KeyboardActions(onSearch = { runSearch(query) }),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             )
+
+            if (suggestions.isNotEmpty() && !hasSearched) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(suggestions, key = { it }) { suggestion ->
+                        AssistChip(
+                            onClick = {
+                                query = suggestion
+                                runSearch(suggestion)
+                            },
+                            label = { Text(suggestion) },
+                        )
+                    }
+                }
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -318,7 +343,7 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
                                 }
                             }
 
-                            (sections + browse).forEach { section ->
+                            sections.forEach { section ->
                                 item(key = "header-${section.title}") {
                                     Text(
                                         text = section.title,

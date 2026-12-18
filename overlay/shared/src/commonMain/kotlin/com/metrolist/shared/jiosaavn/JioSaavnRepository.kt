@@ -35,12 +35,12 @@ class JioSaavnRepository {
 
     suspend fun homeShelves(maxShelves: Int = 10): List<JioSaavnSection> = JioSaavnApi.homeShelves(maxShelves)
 
-    suspend fun browseShelves(maxShelves: Int = 8): List<JioSaavnSection> = JioSaavnApi.browseShelves(maxShelves)
-
     suspend fun collection(
         kind: CollectionKind,
         id: String,
     ): JioSaavnCollection? = JioSaavnApi.collection(kind, id)
+
+    suspend fun suggestions(query: String, limit: Int = 8): List<String> = JioSaavnApi.suggestions(query, limit)
 
     suspend fun related(
         songId: String,
