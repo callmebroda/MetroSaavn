@@ -162,7 +162,7 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x gradlew
-          ./gradlew :androidApp:assembleFossRelease -x lintVitalRelease --no-daemon --stacktrace \
+          ./gradlew :androidApp:assembleFossRelease -x :androidApp:lintVitalFossRelease --no-daemon --stacktrace \
             --max-workers="$(nproc)" \
             "-PappVersion=${{ steps.version.outputs.tag }}" \
             "-PmetrosaavnVersionCode=${{ github.run_number }}" \
