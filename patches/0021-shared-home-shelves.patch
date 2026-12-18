@@ -1,5 +1,5 @@
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
-index 3d7f87c..3439aac 100644
+index 3d7f87c..a4da5da 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 @@ -1,5 +1,6 @@
@@ -9,15 +9,20 @@ index 3d7f87c..3439aac 100644
  import androidx.compose.runtime.snapshotFlow
  import com.metrolist.innertubex.InnerTube
  import com.metrolist.shared.auth.AuthManager
-@@ -935,7 +936,10 @@ class HomeViewModel(
-                             (homeSections + discoverySections)
-                                 .withoutNonMusicalVideos()
+@@ -937,6 +938,16 @@ class HomeViewModel(
                          val userPlaylistIds = userPlaylists.map { it.id.removePrefix("VL") }.toSet()
--                        val sections = mergeAndDeduplicateHomeSections(rawCombined, userPlaylistIds)
-+                        val sections =
-+                            mergeAndDeduplicateHomeSections(rawCombined, userPlaylistIds) +
-+                                // MetroSaavn: JioSaavn shelves follow the source selector.
-+                                jioSaavnHomeSections()
+                         val sections = mergeAndDeduplicateHomeSections(rawCombined, userPlaylistIds)
  
++                        // MetroSaavn: JioSaavn shelves load off the critical path. Home renders
++                        // YouTube immediately and the shelves slot in when they arrive, so opening
++                        // the app never waits on JioSaavn.
++                        scope.launch {
++                            val extra = jioSaavnHomeSections()
++                            if (extra.isNotEmpty()) {
++                                _uiState.update { state -> state.copy(sections = state.sections + extra) }
++                            }
++                        }
++
                          val heardInShortsIds = sections.heardInShortsItemIds()
                          val apiQuickPicks = findQuickPickSongs(sections)
+                         val apiKeepListening = findSectionSongs(sections, "FEmusic_listen_again")
