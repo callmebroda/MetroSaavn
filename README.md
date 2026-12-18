@@ -193,3 +193,39 @@ Metrolist is GPL-3.0; so is this integration, and any build made from it must st
 with source available. Metrolist is by Mo Agamy and the Metrolist contributors; the JioSaavn
 integration approach follows
 [Metrolist-Plus](https://github.com/SamuelAdmand/Metrolist-Plus) by SamuelAdmand.
+
+## How this was actually built
+
+I'm not going to pretend I sat and typed every line. Most of the code in `overlay/` and
+`patches/` was written by an AI assistant, working from my direction. I described what I
+wanted — JioSaavn next to YouTube Music, a source picker in search, shelves on Home, no
+telemetry in the APK — and it wrote the patches, wired the hooks and kept the thing building
+against upstream. I reviewed what it did, argued with it when it was wrong, and tested the
+result on a phone.
+
+So what does that mean if you're about to install this?
+
+The build proves it compiles, and the pipeline refuses to publish if a patch lands
+approximately or if a symbol it depends on has moved upstream. It also proves the APK is
+arm64-only and carries no Sentry. What it does *not* prove is that every line has been
+audited by a human, because it hasn't. Treat it like any small personal project: fine to use,
+worth reading before you trust it with anything.
+
+A few things I'd rather say out loud than bury:
+
+- No warranty of any kind. If it eats your library or your battery, that's on you.
+- Bugs are mine to fix. "The AI wrote it" is not an excuse, and I won't use it as one.
+- The JioSaavn side leans on their unofficial web API. It works today. It can break tomorrow,
+  and when it does the fix belongs here, not with JioSaavn.
+- Not affiliated with JioSaavn, Saavn Media, YouTube, Google, or the Metrolist project. Just a
+  person patching an app they use.
+- Using this may breach the terms of service of both services. That risk is yours to weigh.
+
+## Credits
+
+MetroSaavn is Metrolist (by **Mo Agamy** and the Metrolist contributors) plus a patch set.
+The JioSaavn integration was informed by **Metrolist-Plus** (SamuelAdmand),
+**SpotiFlyer** (Shabinder Singh), **jiosaavn-api** (Sumit Kolhe),
+**shnwazdev-jiosaavn-api**, **JioSaavnAPI** (Sumanjay) and **MetroFuse** (956tris).
+
+Full attribution, what each project contributed, and the licence position: **[CREDITS.md](CREDITS.md)**.

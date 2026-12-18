@@ -243,9 +243,13 @@ jobs:
           VERSION="$(basename "$APK" .apk)"
           NOTES=$(printf 'MetroSaavn build on Metrolist %s.\n\n- JioSaavn as a second source: chips under the search bar (All sources / YouTube Music / JioSaavn)\n- Source badges on rows, JioSaavn browse home, JioSaavn radio, 96/160/320 kbps picker\n- arm64-v8a only, minified release build\n\nAPK: %s.apk\nBuilt from run %s.' "$REF" "$VERSION" "${{ github.run_id }}")
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "release $TAG exists; replacing the APK"
-            gh release upload "$TAG" "$APK" --clobber
+            # APK names carry the run number, so --clobber alone would leave old builds behind.
+            gh release view "$TAG" --json assets --jq '.assets[].name' | while read -r old; do
+              [ -n "$old" ] && gh release delete-asset "$TAG" "$old" -y >/dev/null
+            done
+            gh release upload "$TAG" "$APK"
             gh release edit "$TAG" --notes "$NOTES"
+            echo "release $TAG refreshed with $VERSION"
           else
             gh release create "$TAG" "$APK" --title "MetroSaavn ${REF}" --notes "$NOTES"
           fi
