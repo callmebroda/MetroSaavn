@@ -1,3 +1,19 @@
+## v14.2.0 (build 31, 2026-12-18)
+
+**Metrolist v14.2.0** · MetroSaavn-14.2.0-arm64-ms.31.apk
+
+Rebuild of Metrolist v14.2.0 — same upstream version as the last build, so the
+app code is unchanged; this picks up the latest MetroSaavn patches.
+
+### MetroSaavn
+
+- 22 patches applied, strictly verified against upstream
+- JioSaavn: search chips, source badges, Home shelves, radio, 96/160/320 kbps
+- foss flavour: no Sentry, no in-app updater, no telemetry
+- arm64-v8a only, minified release build
+
+[Full changelog](https://github.com/callmebroda/MetroSaavn/blob/main/CHANGELOG.md) · [Source for this build](https://github.com/callmebroda/MetroSaavn/tree/main)
+
 # Changelog
 
 Every MetroSaavn release, newest first. The build pipeline writes this file — the entry for
