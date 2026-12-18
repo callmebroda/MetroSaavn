@@ -218,6 +218,42 @@ jobs:
           name: MetroSaavn-${{ needs.resolve.outputs.ref }}-arm64
           path: dist
 
+      - name: Write the release notes
+        id: notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REF: ${{ needs.resolve.outputs.ref }}
+        run: |
+          set -euo pipefail
+          PREV=$(python3 -c "import json;print(json.load(open('status.json')).get('upstream',''))" 2>/dev/null || true)
+          APK=$(basename "$(ls dist/*.apk | head -1)")
+          {
+            echo "**Metrolist ${REF}** · ${APK}"
+            echo
+            if [ -n "$PREV" ] && [ "$PREV" != "$REF" ]; then
+              echo "### Upstream changes since ${PREV}"
+              echo
+              gh api "repos/MetrolistGroup/Metrolist/compare/${PREV}...${REF}" \
+                --jq '.commits[] | "- " + (.commit.message | split("\n")[0])' 2>/dev/null | head -25 ||
+                echo "- (compare unavailable)"
+              echo
+              echo "[Full upstream diff](https://github.com/MetrolistGroup/Metrolist/compare/${PREV}...${REF})"
+            else
+              echo "Rebuild of Metrolist ${REF} — same upstream version as the last build, so the"
+              echo "app code is unchanged; this picks up the latest MetroSaavn patches."
+            fi
+            echo
+            echo "### MetroSaavn"
+            echo
+            echo "- $(ls patches/*.patch | wc -l | tr -d ' ') patches applied, strictly verified against upstream"
+            echo "- JioSaavn: search chips, source badges, Home shelves, radio, 96/160/320 kbps"
+            echo "- foss flavour: no Sentry, no in-app updater, no telemetry"
+            echo "- arm64-v8a only, minified release build"
+            echo
+            echo "[Full changelog](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md) · [Source for this build](https://github.com/${{ github.repository }}/tree/main)"
+          } > release-notes.md
+          cat release-notes.md
+
       - name: Record the build in the repo
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -227,7 +263,8 @@ jobs:
           chmod +x scripts/*.sh
           SHA=$(gh api "repos/MetrolistGroup/Metrolist/commits/$REF" --jq .sha)
           bash scripts/publish.sh "$REF" "$SHA" "$(ls dist/*.apk | head -1)" \
-            "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            release-notes.md
 
       # Releases are on by default: every successful build publishes, and a rebuild of the
       # same Metrolist version replaces the asset instead of piling up releases.
@@ -241,7 +278,7 @@ jobs:
           TAG="$REF"
           APK=$(ls dist/*.apk | head -1)
           VERSION="$(basename "$APK" .apk)"
-          NOTES=$(printf 'MetroSaavn build on Metrolist %s.\n\n- JioSaavn as a second source: chips under the search bar (All sources / YouTube Music / JioSaavn)\n- Source badges on rows, JioSaavn browse home, JioSaavn radio, 96/160/320 kbps picker\n- arm64-v8a only, minified release build\n\nAPK: %s.apk\nBuilt from run %s.' "$REF" "$VERSION" "${{ github.run_id }}")
+          NOTES=$(cat release-notes.md)
           if gh release view "$TAG" >/dev/null 2>&1; then
             # APK names carry the run number, so --clobber alone would leave old builds behind.
             gh release view "$TAG" --json assets --jq '.assets[].name' | while read -r old; do
