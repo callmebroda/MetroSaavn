@@ -9,6 +9,9 @@
 
 package com.metrolist.shared.jiosaavn
 
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
 import com.metrolist.shared.network.createHttpClient
 import com.metrolist.shared.utils.Logger
 import io.ktor.client.request.get
@@ -307,6 +310,34 @@ internal object JioSaavnApi {
             }
             root.values.forEach(::scan)
         }.distinctBy { it.id }
+
+    /**
+     * Home shelves for the app's Home screen: the song sections from the launch payload plus a
+     * handful of charts and playlists expanded into their tracks, so JioSaavn gets the same
+     * variety of shelves YouTube Music shows.
+     */
+    suspend fun homeShelves(
+        maxShelves: Int = 10,
+        playlistsToExpand: Int = 6,
+        songsPerShelf: Int = 20,
+    ): List<JioSaavnSection> =
+        coroutineScope {
+            val base = home(limitPerSection = songsPerShelf)
+            val refs = homeCollections(limit = playlistsToExpand)
+            val expanded =
+                refs
+                    .map { ref ->
+                        async {
+                            collection(ref.kind, ref.id)?.let { it.title to it.songs.take(songsPerShelf) }
+                        }
+                    }.awaitAll()
+                    .filterNotNull()
+                    .map { (title, songs) -> JioSaavnSection(title = title, songs = songs) }
+            (base + expanded)
+                .filter { it.songs.isNotEmpty() }
+                .distinctBy { it.title }
+                .take(maxShelves)
+        }
 
     private fun sectionTitle(key: String): String =
         when (key) {

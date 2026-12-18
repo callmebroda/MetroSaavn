@@ -16,7 +16,10 @@ import com.metrolist.shared.utils.Logger
 private const val TAG = "JioSaavnHome"
 
 /** How many JioSaavn shelves the Home screen takes; the rest stay in the JioSaavn screen. */
-private const val HOME_SECTION_LIMIT = 6
+private const val HOME_SECTION_LIMIT = 10
+
+/** Shelf headers carrying this browseId open the full JioSaavn catalogue. */
+const val JIOSAAVN_BROWSE_ID = "jiosaavn:catalog"
 
 /**
  * JioSaavn shelves for Home, honouring the source selector:
@@ -25,8 +28,13 @@ private const val HOME_SECTION_LIMIT = 6
 suspend fun jioSaavnHomeSections(limit: Int = HOME_SECTION_LIMIT): List<HomeSection> {
     if (!Settings.shared.jioSaavnSearch || Settings.shared.searchSource == SEARCH_SOURCE_YTM) return emptyList()
     return runCatching {
-        JioSaavnRepository().home().take(limit).map { section ->
-            HomeSection(title = section.title, items = section.songs, subtitle = "JioSaavn")
+        JioSaavnRepository().homeShelves(maxShelves = limit).map { section ->
+            HomeSection(
+                title = section.title,
+                items = section.songs,
+                subtitle = "JioSaavn",
+                browseId = JIOSAAVN_BROWSE_ID,
+            )
         }
     }.onFailure { Logger.w(TAG, "home sections failed", it) }
         .getOrDefault(emptyList())

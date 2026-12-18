@@ -1,5 +1,5 @@
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt
-index 4e772ab..6551084 100644
+index 4e772ab..cb16f9a 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt
 @@ -203,6 +203,7 @@ import com.metrolist.android.ui.screens.HistoryScreen
@@ -10,7 +10,21 @@ index 4e772ab..6551084 100644
  import com.metrolist.android.ui.screens.LibraryScreen
  import com.metrolist.android.ui.screens.LoginScreen
  import com.metrolist.android.ui.screens.PlaylistScreen
-@@ -2636,6 +2637,10 @@ fun getEntryProvider(
+@@ -2562,7 +2563,12 @@ fun getEntryProvider(
+                     navigator.navigate(Screen.Browse(browseId, params, title))
+                 },
+                 onNavigateToHomeSection = { shelf ->
+-                    navigator.navigate(Screen.HomeSection(shelf.pageKey, shelf.title, shelf.toHomeSection()))
++                    // MetroSaavn: a JioSaavn shelf header opens the JioSaavn catalogue, not a YouTube page.
++                    if (shelf.browseId?.startsWith("jiosaavn") == true) {
++                        navigator.navigate(Screen.JioSaavn)
++                    } else {
++                        navigator.navigate(Screen.HomeSection(shelf.pageKey, shelf.title, shelf.toHomeSection()))
++                    }
+                 },
+                 scrollToTopEvents = homeScrollToTopEvents,
+             )
+@@ -2636,6 +2642,10 @@ fun getEntryProvider(
              )
          }
  
