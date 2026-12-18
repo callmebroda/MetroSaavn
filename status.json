@@ -1,9 +1,9 @@
 {
   "upstream": "v14.2.0",
   "upstreamCommit": "837bf3e981fe672fa0f6a0a839017936b5235d6e",
-  "builtAt": "2026-12-18T11:03:30Z",
-  "apk": "MetroSaavn-14.2.0-arm64-ms.36.apk",
-  "apkBytes": 17396470,
-  "run": "https://github.com/callmebroda/MetroSaavn/actions/runs/50280449466",
+  "builtAt": "2026-12-18T11:17:20Z",
+  "apk": "MetroSaavn-14.2.0-arm64-ms.37.apk",
+  "apkBytes": 17398634,
+  "run": "https://github.com/callmebroda/MetroSaavn/actions/runs/50282081506",
   "patches": 22
 }
