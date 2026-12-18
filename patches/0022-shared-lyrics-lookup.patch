@@ -1,0 +1,34 @@
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/repository/LyricsRepository.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/repository/LyricsRepository.kt
+index 3385013..6ef655e 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/repository/LyricsRepository.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/repository/LyricsRepository.kt
+@@ -1,5 +1,6 @@
+ package com.metrolist.shared.repository
+ 
++import com.metrolist.shared.jiosaavn.isJioSaavnSongId
+ import com.metrolist.shared.api.lyrics.AiModelCatalog
+ import com.metrolist.shared.api.lyrics.AiProviderPresets
+ import com.metrolist.shared.api.lyrics.LyprioLyricsProvider
+@@ -413,6 +414,22 @@ class LyricsRepository(
+         onLyricsAvailable: suspend (LyricsWithProviderModel) -> Unit = {},
+     ): LyricsWithProviderModel? {
+         getUserLyrics(videoId)?.let { return LyricsWithProviderModel(it, USER_LYRICS_PROVIDER, isUserSelected = true) }
++
++        // MetroSaavn: a JioSaavn id is not a video id and JioSaavn serves no lyrics API, so go
++        // straight to the title/artist provider instead of walking a YouTube-first chain.
++        if (videoId.isJioSaavnSongId()) {
++            runCatching {
++                lyricsClient.getLyrics(
++                    title = title,
++                    artist = artist,
++                    duration = duration,
++                    album = album,
++                    videoId = null,
++                    provider = LyricsProvider.LRCLIB,
++                    singleAttempt = true,
++                )
++            }.getOrNull()?.let { direct -> return LyricsWithProviderModel(direct, "LrcLib") }
++        }
+         val lookupVideoId = videoId.takeUnless { ignoreVideoIdentity }
+         val preferWordSynced = Settings.shared.preferWordSyncedLyrics
+         val preferredTiming = if (preferWordSynced) LyricsTimingKind.WORD_SYNCED else LyricsTimingKind.LINE_SYNCED

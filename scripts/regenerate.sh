@@ -38,6 +38,8 @@ declare -A PATCHES=(
     ["shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/SongDetailsContent.kt"]="0018-shared-details-source.patch"
     ["shared/src/commonMain/kotlin/com/metrolist/shared/discord/DiscordActivityBuilder.kt"]="0019-shared-discord-source.patch"
     ["shared/src/commonMain/kotlin/com/metrolist/shared/utils/CrashReporting.kt"]="0020-shared-no-crash-reporting.patch"
+    ["shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt"]="0021-shared-home-shelves.patch"
+    ["shared/src/commonMain/kotlin/com/metrolist/shared/repository/LyricsRepository.kt"]="0022-shared-lyrics-lookup.patch"
 )
 
 cd "$WORK"

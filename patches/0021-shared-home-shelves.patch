@@ -1,0 +1,23 @@
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
+index 3d7f87c..3439aac 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
+@@ -1,5 +1,6 @@
+ package com.metrolist.shared.viewmodels
+ 
++import com.metrolist.shared.jiosaavn.jioSaavnHomeSections
+ import androidx.compose.runtime.snapshotFlow
+ import com.metrolist.innertubex.InnerTube
+ import com.metrolist.shared.auth.AuthManager
+@@ -935,7 +936,10 @@ class HomeViewModel(
+                             (homeSections + discoverySections)
+                                 .withoutNonMusicalVideos()
+                         val userPlaylistIds = userPlaylists.map { it.id.removePrefix("VL") }.toSet()
+-                        val sections = mergeAndDeduplicateHomeSections(rawCombined, userPlaylistIds)
++                        val sections =
++                            mergeAndDeduplicateHomeSections(rawCombined, userPlaylistIds) +
++                                // MetroSaavn: JioSaavn shelves follow the source selector.
++                                jioSaavnHomeSections()
+ 
+                         val heardInShortsIds = sections.heardInShortsItemIds()
+                         val apiQuickPicks = findQuickPickSongs(sections)
