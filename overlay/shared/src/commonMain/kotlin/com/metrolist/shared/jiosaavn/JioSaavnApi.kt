@@ -339,6 +339,39 @@ internal object JioSaavnApi {
                 .take(maxShelves)
         }
 
+    /**
+     * Language and genre shelves. JioSaavn groups these under browse modules, but the payload
+     * shape is not something I can rely on, so this scans it for song lists and returns nothing
+     * when it finds none — the row simply does not render rather than showing dead tiles.
+     */
+    suspend fun browseShelves(maxShelves: Int = 8): List<JioSaavnSection> =
+        runCatching {
+            val body =
+                client
+                    .get(BASE_URL) {
+                        parameter("__call", "content.getBrowseModules")
+                        parameter("_format", "json")
+                        parameter("_marker", "0")
+                        parameter("api_version", "4")
+                        parameter("ctx", "web6dot0")
+                        parameter("cc", "in")
+                        header("User-Agent", USER_AGENT)
+                        header("Referer", CDN_REFERER)
+                    }.bodyAsText()
+            val root = json.parseToJsonElement(body).jsonObject
+            buildList {
+                for ((key, value) in root) {
+                    val songs = songsIn(value as? JsonObject ?: continue)
+                    if (songs.size >= 4) {
+                        add(JioSaavnSection(title = sectionTitle(key), songs = songs.map { it.toSongItem() }))
+                    }
+                }
+            }.distinctBy { it.title }.take(maxShelves)
+        }.getOrElse {
+            Logger.w(TAG, "browse shelves unavailable", it)
+            emptyList()
+        }
+
     private fun sectionTitle(key: String): String =
         when (key) {
             "new_trending" -> "Trending now"

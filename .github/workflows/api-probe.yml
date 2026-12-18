@@ -160,6 +160,79 @@ jobs:
               print("parse failed:", e, open('mod.json').read()[:200])
           EOF
 
+      - name: Feature shapes we depend on
+        run: |
+          set -uo pipefail
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+          API="https://www.jiosaavn.com/api.php"
+          R=report.txt
+          say() { echo "$@" | tee -a "$R"; }
+          get() { curl -s -A "$UA" -e "https://www.jiosaavn.com/" "$1" -o "$2"; }
+          SONG=$(python3 -c "import json;print(json.load(open('search.json'))['results'][0]['id'])")
+          ART=$(python3 -c "import json;d=json.load(open('search.json'));print(d['results'][0]['more_info']['artistMap']['primary_artists'][0]['id'])")
+
+          say "=== autocomplete.get"
+          get "$API?__call=autocomplete.get&_format=json&_marker=0&cc=in&includeMeta=1&query=kesar" ac.json
+          python3 - <<'EOF' | tee -a report.txt
+          import json
+          try:
+              d=json.load(open('ac.json'))
+              print("keys:", sorted(d.keys())[:6])
+              for k in ("songs","albums","artists"):
+                  v=d.get(k)
+                  if isinstance(v,dict): print(f"  {k}: dict keys={sorted(v.keys())[:4]}")
+                  elif isinstance(v,list): print(f"  {k}: list len={len(v)}")
+          except Exception as e: print("parse failed:", e, open('ac.json').read()[:150])
+          EOF
+
+          say "=== artist.getArtistPageDetails ($ART)"
+          get "$API?__call=artist.getArtistPageDetails&artistId=$ART&api_version=4&_format=json&ctx=web6dot0&_marker=0" artist.json
+          python3 - <<'EOF' | tee -a report.txt
+          import json
+          try:
+              d=json.load(open('artist.json'))
+              print("keys:", sorted(d.keys())[:10])
+              print("name:", d.get("name"), "| topSongs:", len(d.get("topSongs") or []), "| songs:", len(d.get("songs") or []))
+              if d.get("topSongs"): print("  topSongs[0].type:", d["topSongs"][0].get("type"))
+          except Exception as e: print("parse failed:", e, open('artist.json').read()[:150])
+          EOF
+
+          say "=== browse modules (language/genre)"
+          get "$API?__call=content.getBrowseModules&_format=json&_marker=0&api_version=4&ctx=web6dot0&cc=in" mod.json
+          python3 - <<'EOF' | tee -a report.txt
+          import json
+          try:
+              d=json.load(open('mod.json'))
+              print("top keys:", sorted(d.keys())[:12])
+              mods=d.get("modules") or {}
+              if isinstance(mods,dict):
+                  print("modules:", len(mods))
+                  for k,v in list(mods.items())[:6]:
+                      if isinstance(v,dict):
+                          print(f"  {k}: title={v.get('title')} items={len(v.get('items') or [])} types={sorted({i.get('type') for i in (v.get('items') or []) if isinstance(i,dict)})}")
+          except Exception as e: print("parse failed:", e, open('mod.json').read()[:200])
+          EOF
+
+          say "=== webradio.createEntityStation ($SONG)"
+          get "$API?__call=webradio.createEntityStation&entity_id=$SONG&entity_type=queue&api_version=4&_format=json&ctx=web6dot0&_marker=0" st.json
+          head -c 200 st.json | tee -a "$R"; echo | tee -a "$R"
+
+          say "=== webradio.getSong (station feed)"
+          SID=$(python3 -c "import json;d=json.load(open('st.json'));print(d.get('stationid','') or d.get('station_id',''))" 2>/dev/null || echo "")
+          say "stationid=$SID"
+          if [ -n "$SID" ]; then
+            get "$API?__call=webradio.getSong&stationid=$SID&k=5&api_version=4&_format=json&ctx=web6dot0&_marker=0" sts.json
+            python3 - <<'EOF' | tee -a report.txt
+          import json
+          try:
+              d=json.load(open('sts.json'))
+              print("type:", type(d).__name__, "len:", len(d) if hasattr(d,'__len__') else '-')
+              first = next(iter(d.values())) if isinstance(d, dict) and d else None
+              if isinstance(first, dict): print("song type field:", first.get("type"), "| id:", first.get("id"))
+          except Exception as e: print("parse failed:", e, open('sts.json').read()[:150])
+          EOF
+          fi
+
       - name: Upload report
         uses: actions/upload-artifact@v4
         with:

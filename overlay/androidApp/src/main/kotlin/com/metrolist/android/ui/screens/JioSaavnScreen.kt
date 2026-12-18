@@ -77,6 +77,7 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
     var submittedQuery by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf<List<SongItem>>(emptyList()) }
     var sections by remember { mutableStateOf<List<JioSaavnSection>>(emptyList()) }
+    var browse by remember { mutableStateOf<List<JioSaavnSection>>(emptyList()) }
     var collections by remember { mutableStateOf<List<JioSaavnCollectionRef>>(emptyList()) }
     var detail by remember { mutableStateOf<JioSaavnCollection?>(null) }
     var loadingDetail by remember { mutableStateOf(false) }
@@ -95,6 +96,9 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
             .onSuccess { sections = it.filter { section -> section.songs.isNotEmpty() } }
         runCatching { repository.homeCollections() }
             .onSuccess { collections = it }
+        // Language and genre shelves; empty means the row stays hidden.
+        runCatching { repository.browseShelves() }
+            .onSuccess { browse = it }
         isLoadingHome = false
     }
 
@@ -314,7 +318,7 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
                                 }
                             }
 
-                            sections.forEach { section ->
+                            (sections + browse).forEach { section ->
                                 item(key = "header-${section.title}") {
                                     Text(
                                         text = section.title,
