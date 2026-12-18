@@ -1,16 +1,17 @@
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt
-index 4e772ab..cb16f9a 100644
+index 4e772ab..9d4b5b7 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt
-@@ -203,6 +203,7 @@ import com.metrolist.android.ui.screens.HistoryScreen
+@@ -203,6 +203,8 @@ import com.metrolist.android.ui.screens.HistoryScreen
  import com.metrolist.android.ui.screens.HomeScreen
  import com.metrolist.android.ui.screens.HomeSectionScreen
  import com.metrolist.android.ui.screens.IntegrationsScreen
++import com.metrolist.android.ui.screens.JioSaavnCollectionScreen
 +import com.metrolist.android.ui.screens.JioSaavnScreen
  import com.metrolist.android.ui.screens.LibraryScreen
  import com.metrolist.android.ui.screens.LoginScreen
  import com.metrolist.android.ui.screens.PlaylistScreen
-@@ -2562,7 +2563,12 @@ fun getEntryProvider(
+@@ -2562,7 +2564,12 @@ fun getEntryProvider(
                      navigator.navigate(Screen.Browse(browseId, params, title))
                  },
                  onNavigateToHomeSection = { shelf ->
@@ -24,7 +25,7 @@ index 4e772ab..cb16f9a 100644
                  },
                  scrollToTopEvents = homeScrollToTopEvents,
              )
-@@ -2636,6 +2642,10 @@ fun getEntryProvider(
+@@ -2636,6 +2643,10 @@ fun getEntryProvider(
              )
          }
  
@@ -35,3 +36,33 @@ index 4e772ab..cb16f9a 100644
          entry<Screen.Recognition>(metadata = navTabMetadata) {
              RecognitionScreen(
                  onNavigateBack = { navigator.goBack() },
+@@ -2673,6 +2684,14 @@ fun getEntryProvider(
+         }
+ 
+         entry<Screen.Album>(metadata = navTabMetadata + detailViewModelMetadata) { album ->
++            if (album.id.startsWith("jiosaavn:", ignoreCase = true)) {
++                JioSaavnCollectionScreen(
++                    kind = com.metrolist.shared.jiosaavn.CollectionKind.ALBUM,
++                    id = album.id,
++                    onNavigateBack = { navigator.goBack() },
++                )
++                return@entry
++            }
+             CompositionLocalProvider(
+                 LocalNavVisibilityScope provides LocalNavAnimatedContentScope.current,
+                 LocalAlbumArtworkSource provides album.artworkSource,
+@@ -2688,6 +2707,14 @@ fun getEntryProvider(
+         }
+ 
+         entry<Screen.Artist>(metadata = navTabMetadata + detailViewModelMetadata) { artist ->
++            if (artist.id.startsWith("jiosaavn:", ignoreCase = true)) {
++                JioSaavnCollectionScreen(
++                    kind = com.metrolist.shared.jiosaavn.CollectionKind.ARTIST,
++                    id = artist.id,
++                    onNavigateBack = { navigator.goBack() },
++                )
++                return@entry
++            }
+             CompositionLocalProvider(LocalNavVisibilityScope provides LocalNavAnimatedContentScope.current) {
+                 ArtistScreenHost(
+                     artistId = artist.id,

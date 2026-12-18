@@ -1,5 +1,5 @@
 diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/SongMenu.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/SongMenu.kt
-index a35ec32..8fcafaa 100644
+index a35ec32..ec82abd 100644
 --- a/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/SongMenu.kt
 +++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/menu/SongMenu.kt
 @@ -1,5 +1,7 @@
@@ -71,16 +71,12 @@ index a35ec32..8fcafaa 100644
              onBlockArtist =
                  song.artists.firstOrNull { it.id != null }?.let { artist ->
                      {
-@@ -197,9 +217,9 @@ fun SongMenu(
+@@ -197,7 +217,7 @@ fun SongMenu(
              onRemove = onRemove,
              removeLabel = removeLabel,
              onShowDetails = showSongDetails,
 -            onEdit = if (showEditAction) ({ showEditDialog = true }) else null,
--            onGoToArtist = onGoToArtist,
--            onGoToAlbum = onGoToAlbum,
 +            onEdit = if (showEditAction && !song.id.isJioSaavnSongId()) ({ showEditDialog = true }) else null,
-+            onGoToArtist = onGoToArtist?.takeUnless { song.id.isJioSaavnSongId() },
-+            onGoToAlbum = onGoToAlbum?.takeUnless { song.id.isJioSaavnSongId() },
+             onGoToArtist = onGoToArtist,
+             onGoToAlbum = onGoToAlbum,
              entryActions = entryActions,
-             additionalActions =
-                 listOfNotNull(

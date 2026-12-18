@@ -66,7 +66,7 @@ internal fun JioSaavnSong.toSongItem(): SongItem {
             info
                 ?.album
                 ?.takeIf { it.isNotBlank() }
-                ?.let { AlbumTiny(id = null, name = it.decodeEntities()) },
+                ?.let { AlbumTiny(id = info.albumId?.takeIf { id -> id.isNotBlank() }?.let { id -> JIOSAAVN_ID_PREFIX + id }, name = it.decodeEntities()) },
         duration = info?.duration?.toDoubleOrNull()?.toLong(),
         isExplicit = explicitContent == "1",
         year = year?.toIntOrNull(),
@@ -77,9 +77,8 @@ internal fun JioSaavnSong.toSongItem(): SongItem {
 
 private fun JioSaavnArtist.toArtistTiny(): ArtistTiny =
     ArtistTiny(
-        // No YouTube artist exists for this id, so leave it null: the row shows the name
-        // but does not navigate into a page that would come up empty.
-        id = null,
+        // Prefixed: the app tells a JioSaavn artist from a YouTube one and opens the right page.
+        id = id?.takeIf { it.isNotBlank() }?.let { JIOSAAVN_ID_PREFIX + it },
         name = name.decodeEntities(),
         thumbnail = image?.toHighResArtwork(),
     )
