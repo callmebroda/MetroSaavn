@@ -1,5 +1,5 @@
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt
-index f6b1780..759ef14 100644
+index f6b1780..24dc2d4 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt
 @@ -4,6 +4,9 @@ import com.metrolist.innertubex.utils.YouTubeUrlParser
@@ -12,7 +12,15 @@ index f6b1780..759ef14 100644
  import com.metrolist.shared.model.SearchFilter
  import com.metrolist.shared.model.SearchResultPage
  import com.metrolist.shared.model.SearchSuggestions
-@@ -177,10 +180,11 @@ class SearchViewModel(
+@@ -53,6 +56,7 @@ class SearchViewModel(
+     private var loadingContinuation: String? = null
+     private var loadMoreGeneration = 0
+     private val consumedContinuations = mutableSetOf<String>()
++    private var jioSaavnLoadMoreJob: Job? = null
+     private var unfilteredRecentSearchItems = emptyList<YTItem>()
+     private var localSearchHistory = emptyList<String>()
+     private var historySession = repository.sessionSnapshot()
+@@ -177,10 +181,11 @@ class SearchViewModel(
  
                  try {
                      val summary =
@@ -28,7 +36,7 @@ index f6b1780..759ef14 100644
                      if (isCurrentSearchRequest(_uiState.value, currentQuery, filter = null)) {
                          _uiState.update { state ->
                              state.copy(
-@@ -219,11 +223,15 @@ class SearchViewModel(
+@@ -219,11 +224,15 @@ class SearchViewModel(
  
                  try {
                      val result =
@@ -49,7 +57,54 @@ index f6b1780..759ef14 100644
                      if (isCurrentSearchRequest(_uiState.value, currentQuery, filter)) {
                          _uiState.update { state ->
                              state.copy(
-@@ -288,6 +296,18 @@ class SearchViewModel(
+@@ -257,11 +266,45 @@ class SearchViewModel(
+         loadMoreFilteredResults()
+     }
+ 
++    private fun loadMoreJioSaavn(
++        query: String,
++        filter: SearchFilter,
++    ) {
++        if (filter != SearchFilter.SONG) return
++        if (jioSaavnLoadMoreJob?.isActive == true) return
++        jioSaavnLoadMoreJob =
++            scope.launch {
++                val already =
++                    (_uiState.value.filteredResults?.items ?: emptyList()).count { it.id.isJioSaavnSongId() }
++                if (already == 0) return@launch
++                val nextPage = (already / JIOSAAVN_PAGE_SIZE) + 1
++                val more = runCatching { JioSaavnSearch.songs(query, nextPage) }.getOrDefault(emptyList())
++                if (more.isEmpty()) return@launch
++                _uiState.update { current ->
++                    val page = current.filteredResults ?: return@update current
++                    val seen = page.items.mapTo(hashSetOf()) { it.id }
++                    val fresh = more.filterNot { it.id in seen }
++                    if (fresh.isEmpty()) {
++                        current
++                    } else {
++                        val merged = page.copy(items = page.items + fresh)
++                        current.copy(unfilteredResults = merged, filteredResults = merged.withoutBlockedItems())
++                    }
++                }
++            }
++    }
++
+     fun loadMoreFilteredResults() {
+         val state = _uiState.value
+         val query = state.query
+         val filter = state.selectedFilter ?: return
+-        val continuation = state.filteredResults?.continuation ?: return
++        val continuation = state.filteredResults?.continuation
++        if (continuation == null) {
++            // MetroSaavn: JioSaavn rows carry no YouTube continuation, so the list would stop
++            // at 30 forever. Page them here instead.
++            loadMoreJioSaavn(query, filter)
++            return
++        }
+         val submitted = state.isQuerySubmitted
+         if (!canLoadMoreFilteredResults(state, loadingContinuation)) return
+         val recordSearchHistory = !Settings.shared.pauseSearchHistory
+@@ -288,6 +331,18 @@ class SearchViewModel(
                          return@launch
                      }
                      consumedContinuations += continuation
@@ -68,7 +123,7 @@ index f6b1780..759ef14 100644
                      _uiState.update { current ->
                          if (!isCurrentSearchRequest(current, query, filter, submitted) ||
                              current.filteredResults?.continuation != continuation
-@@ -300,7 +320,17 @@ class SearchViewModel(
+@@ -300,7 +355,17 @@ class SearchViewModel(
                                      nextPage,
                                      continuation,
                                      consumedContinuations,
@@ -87,7 +142,7 @@ index f6b1780..759ef14 100644
                              current.copy(
                                  unfilteredResults = merged,
                                  filteredResults = merged.withoutBlockedItems(),
-@@ -782,3 +812,6 @@ internal fun shouldAddSearchHistory(
+@@ -782,3 +847,6 @@ internal fun shouldAddSearchHistory(
      query: String,
      paused: Boolean,
  ): Boolean = !paused && !YouTubeUrlParser.isYouTubeUrl(query)
