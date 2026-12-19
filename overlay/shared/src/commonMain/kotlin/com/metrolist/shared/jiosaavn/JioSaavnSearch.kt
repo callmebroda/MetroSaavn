@@ -22,7 +22,7 @@ object JioSaavnSearch {
     const val SECTION_TITLE: String = "JioSaavn"
 
     private const val TAG = "JioSaavnSearch"
-    private const val RESULT_LIMIT = 20
+    private const val RESULT_LIMIT = 30
     private const val SEARCH_TIMEOUT_MS = 15_000L
 
     private val repository = JioSaavnRepository()

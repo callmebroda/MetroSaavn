@@ -51,10 +51,16 @@ class JioSaavnRepository {
 
     suspend fun suggestions(query: String, limit: Int = 8): List<String> = JioSaavnApi.suggestions(query, limit)
 
+    /**
+     * Radio and autoplay. JioSaavn's station engine is what its own app uses, so it is tried
+     * first; the older similar-songs endpoint is only a fallback.
+     */
     suspend fun related(
         songId: String,
-        limit: Int = 25,
-    ) = JioSaavnApi.related(songId.rawJioSaavnId(), limit)
+        limit: Int = 50,
+    ) = JioSaavnApi.stationSongs(songId.rawJioSaavnId(), limit)
+        .map { it.toSongItem() }
+        .ifEmpty { JioSaavnApi.related(songId.rawJioSaavnId(), limit) }
 }
 
 internal fun JioSaavnSong.toSongItem(): SongItem {

@@ -9,6 +9,7 @@
 
 package com.metrolist.shared.jiosaavn
 
+import io.ktor.client.request.HttpRequestBuilder
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.async
@@ -35,6 +36,9 @@ internal object JioSaavnApi {
 
     /** Rows fetched per request; the rest arrive as the user scrolls. */
     const val COLLECTION_PAGE_SIZE = 50
+
+    /** How many songs one station batch returns. */
+    const val STATION_BATCH = 50
     private const val BASE_URL = "https://www.jiosaavn.com/api.php"
     private const val USER_AGENT =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -91,7 +95,7 @@ internal object JioSaavnApi {
                 client
                     .get(BASE_URL) {
                         parameter("__call", "song.getDetails")
-                        parameter("cc", "in")
+                        applyRegion()
                         parameter("_marker", "0")
                         parameter("_format", "json")
                         parameter("api_version", "4")
@@ -161,7 +165,7 @@ internal object JioSaavnApi {
                         parameter("_marker", "0")
                         parameter("api_version", "4")
                         parameter("ctx", "android")
-                        parameter("cc", "in")
+                        applyRegion()
                         header("User-Agent", USER_AGENT)
                         header("Referer", CDN_REFERER)
                     }.bodyAsText()
@@ -206,7 +210,7 @@ internal object JioSaavnApi {
                         parameter("_marker", "0")
                         parameter("api_version", "4")
                         parameter("ctx", "android")
-                        parameter("cc", "in")
+                        applyRegion()
                         header("User-Agent", USER_AGENT)
                         header("Accept", "application/json, text/plain, */*")
                         header("Referer", CDN_REFERER)
@@ -294,7 +298,7 @@ internal object JioSaavnApi {
                         parameter("__call", "autocomplete.get")
                         parameter("_format", "json")
                         parameter("_marker", "0")
-                        parameter("cc", "in")
+                        applyRegion()
                         parameter("query", query)
                         header("User-Agent", USER_AGENT)
                         header("Referer", CDN_REFERER)
@@ -336,6 +340,67 @@ internal object JioSaavnApi {
             Logger.e(TAG, "related failed for $songId", it)
             emptyList()
         }
+
+    /**
+     * JioSaavn's own recommendation engine, the same one its app uses: create a station seeded
+     * by the song, then read songs off it. This returns genuinely related tracks, not remixes of
+     * the seed the way song.getRelatedSongs does.
+     *
+     * The entity id must be a JSON array of the id, and the call runs in the android context —
+     * both taken from Echo Music's JioSaavn extension, which is the reference that works.
+     */
+    suspend fun stationSongs(
+        songId: String,
+        limit: Int = STATION_BATCH,
+    ): List<JioSaavnSong> {
+        val stationId = createStation(songId) ?: return emptyList()
+        return runCatching {
+            val body =
+                client
+                    .get(BASE_URL) {
+                        parameter("__call", "webradio.getSong")
+                        parameter("stationid", stationId)
+                        parameter("k", limit.toString())
+                        parameter("api_version", "4")
+                        parameter("_format", "json")
+                        parameter("_marker", "0")
+                        parameter("ctx", "android")
+                        header("User-Agent", USER_AGENT)
+                        header("Referer", CDN_REFERER)
+                    }.bodyAsText()
+            val root = json.parseToJsonElement(body).jsonObject
+            root.entries
+                .filter { it.key != "stationid" }
+                .mapNotNull { (_, value) ->
+                    val song = (value as? JsonObject)?.get("song") as? JsonObject ?: return@mapNotNull null
+                    runCatching { json.decodeFromJsonElement<JioSaavnSong>(song) }.getOrNull()
+                }.filter { it.id.isNotBlank() && it.type != null && it.type == "song" }
+                .distinctBy { it.id }
+                .take(limit)
+        }.getOrElse {
+            Logger.w(TAG, "station songs failed for $songId", it)
+            emptyList()
+        }
+    }
+
+    private suspend fun createStation(songId: String): String? =
+        runCatching {
+            val body =
+                client
+                    .get(BASE_URL) {
+                        parameter("__call", "webradio.createEntityStation")
+                        // JSON array of the id, exactly as the reference implementation sends it.
+                        parameter("entity_id", "[\"$songId\"]")
+                        parameter("entity_type", "queue")
+                        parameter("api_version", "4")
+                        parameter("_format", "json")
+                        parameter("_marker", "0")
+                        parameter("ctx", "android")
+                        header("User-Agent", USER_AGENT)
+                        header("Referer", CDN_REFERER)
+                    }.bodyAsText()
+            json.parseToJsonElement(body).jsonObject["stationid"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        }.getOrNull()
 
     /** Loads one more page of a collection by track id, for infinite scroll. */
     suspend fun songsPage(ids: List<String>): List<com.metrolist.shared.model.SongItem> =
@@ -511,6 +576,17 @@ internal object JioSaavnApi {
                 .distinctBy { it.title }
                 .take(maxShelves)
         }
+
+    /**
+     * Country is the user's content region when they have picked one. When it is "SYSTEM" we send
+     * nothing and let JioSaavn use its own default, rather than baking in a taste of our own.
+     */
+    private fun HttpRequestBuilder.applyRegion() {
+        val country = Settings.shared.contentCountry
+        if (country.isNotBlank() && !country.equals("SYSTEM", ignoreCase = true)) {
+            parameter("cc", country.lowercase())
+        }
+    }
 
     private fun sectionTitle(key: String): String =
         when (key) {
