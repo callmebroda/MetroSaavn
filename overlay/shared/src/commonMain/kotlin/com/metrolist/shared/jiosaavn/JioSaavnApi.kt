@@ -403,6 +403,33 @@ internal object JioSaavnApi {
             json.parseToJsonElement(body).jsonObject["stationid"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
         }.getOrNull()
 
+    /**
+     * content.getTrending carries extra song lists the launch payload does not, which is why the
+     * catalogue looked thin. Scanned tolerantly, so an unexpected shape simply adds nothing.
+     */
+    suspend fun trendingSections(limit: Int = 8): List<JioSaavnSection> =
+        runCatching {
+            val body =
+                client
+                    .get(BASE_URL) {
+                        parameter("__call", "content.getTrending")
+                        parameter("api_version", "4")
+                        parameter("_format", "json")
+                        parameter("_marker", "0")
+                        parameter("ctx", "web6dot0")
+                        applyRegion()
+                        header("User-Agent", USER_AGENT)
+                        header("Referer", CDN_REFERER)
+                    }.bodyAsText()
+            val root = json.parseToJsonElement(body).jsonObject
+            buildList {
+                for ((key, value) in root) {
+                    val songs = songsIn(value as? JsonObject ?: continue)
+                    if (songs.size >= 4) add(JioSaavnSection(title = sectionTitle(key), songs = songs.map { it.toSongItem() }))
+                }
+            }.distinctBy { it.title }.take(limit)
+        }.getOrElse { emptyList() }
+
     /** Loads one more page of a collection by track id, for infinite scroll. */
     suspend fun songsPage(ids: List<String>): List<com.metrolist.shared.model.SongItem> =
         songsByIds(kotlinx.serialization.json.JsonPrimitive(ids.take(COLLECTION_PAGE_SIZE).joinToString(",")))
@@ -557,7 +584,7 @@ internal object JioSaavnApi {
      */
     suspend fun homeShelves(
         maxShelves: Int = 10,
-        playlistsToExpand: Int = 6,
+        playlistsToExpand: Int = 8,
         songsPerShelf: Int = 50,
     ): List<JioSaavnSection> =
         coroutineScope {
@@ -572,7 +599,7 @@ internal object JioSaavnApi {
                     }.awaitAll()
                     .filterNotNull()
                     .map { (title, songs) -> JioSaavnSection(title = title, songs = songs) }
-            (base + expanded)
+            (base + trendingSections() + expanded)
                 .filter { it.songs.isNotEmpty() }
                 .distinctBy { it.title }
                 .take(maxShelves)

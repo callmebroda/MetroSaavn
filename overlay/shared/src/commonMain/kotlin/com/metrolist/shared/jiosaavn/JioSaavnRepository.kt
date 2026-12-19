@@ -36,7 +36,7 @@ class JioSaavnRepository {
 
     suspend fun homeShelves(
         maxShelves: Int = 10,
-        playlistsToExpand: Int = 5,
+        playlistsToExpand: Int = 8,
     ): List<JioSaavnSection> = JioSaavnApi.homeShelves(maxShelves, playlistsToExpand)
 
     suspend fun collection(

@@ -26,6 +26,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -78,6 +79,7 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
     var results by remember { mutableStateOf<List<SongItem>>(emptyList()) }
     var sections by remember { mutableStateOf<List<JioSaavnSection>>(emptyList()) }
     var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
+    var searchOpen by remember { mutableStateOf(false) }
     var collections by remember { mutableStateOf<List<JioSaavnCollectionRef>>(emptyList()) }
     var detail by remember { mutableStateOf<JioSaavnCollection?>(null) }
     var loadingDetail by remember { mutableStateOf(false) }
@@ -169,6 +171,11 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text(title) },
+                actions = {
+                    IconButton(onClick = { searchOpen = !searchOpen }) {
+                        Icon(MetrolistIcons.Outlined.Search, contentDescription = "Search JioSaavn")
+                    }
+                },
                 navigationIcon = {
                     TextButton(
                         onClick = {
@@ -195,6 +202,8 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
         },
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            // Browse first, like the service's own app: search is one tap away, not the page.
+            if (searchOpen || hasSearched) {
             TextField(
                 value = query,
                 onValueChange = { query = it },
@@ -212,6 +221,7 @@ fun JioSaavnScreen(onNavigateBack: () -> Unit) {
                 keyboardActions = KeyboardActions(onSearch = { runSearch(query) }),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             )
+            }
 
             if (suggestions.isNotEmpty() && !hasSearched) {
                 LazyRow(
