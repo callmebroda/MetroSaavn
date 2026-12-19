@@ -1,5 +1,5 @@
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
-index 3d7f87c..4cc5581 100644
+index 3d7f87c..769c18b 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 @@ -1,5 +1,7 @@
@@ -22,7 +22,31 @@ index 3d7f87c..4cc5581 100644
      val shelfCache = HomeShelfCache()
  
      private val _uiState =
-@@ -937,6 +944,14 @@ class HomeViewModel(
+@@ -277,8 +284,23 @@ class HomeViewModel(
+                             it.copy(sections = homeFilter.filterSections(it.sections.withLibraryMusicAlbumsOnly(savedAlbumIds)))
+                         },
+                 ).withoutHiddenHomeItems(homeFilter)
++                // MetroSaavn: every publish goes through here, so this is the one place that
++                // guarantees the JioSaavn shelves survive YouTube's own state updates.
++                .withJioSaavnShelves(jioSaavnShelves)
+         }.stateIn(scope, SharingStarted.Eagerly, _uiState.value)
+ 
++    /** Appends the JioSaavn shelves to whatever Home is about to show, without touching the rest. */
++    private fun HomeUiState.withJioSaavnShelves(
++        shelves: List<com.metrolist.shared.model.HomeSection>,
++    ): HomeUiState {
++        if (shelves.isEmpty()) return this
++        val withoutOurs = data?.filterNot { it.subtitle == "JioSaavn" }
++        return copy(
++            data = withoutOurs?.plus(shelves) ?: shelves,
++            sections = sections.filterNot { it.subtitle == "JioSaavn" } + shelves,
++        )
++    }
++
+     @Volatile private var cachedAllContent: HomeUiState? = null
+ 
+     private val publishedPrimaryAllContent = MutableStateFlow<Pair<Long, HomeUiState>?>(null)
+@@ -937,6 +959,14 @@ class HomeViewModel(
                          val userPlaylistIds = userPlaylists.map { it.id.removePrefix("VL") }.toSet()
                          val sections = mergeAndDeduplicateHomeSections(rawCombined, userPlaylistIds)
  
@@ -37,7 +61,7 @@ index 3d7f87c..4cc5581 100644
                          val heardInShortsIds = sections.heardInShortsItemIds()
                          val apiQuickPicks = findQuickPickSongs(sections)
                          val apiKeepListening = findSectionSongs(sections, "FEmusic_listen_again")
-@@ -1023,7 +1038,9 @@ class HomeViewModel(
+@@ -1023,7 +1053,9 @@ class HomeViewModel(
                              _uiState.value.copy(
                                  contentLocaleSignature = currentContentLocaleSignature(),
                                  sessionKey = sessionKey,
@@ -48,7 +72,7 @@ index 3d7f87c..4cc5581 100644
                                  discoverySections = discoverySections,
                                  isLoading = false,
                                  isRefreshing = false,
-@@ -1058,7 +1075,7 @@ class HomeViewModel(
+@@ -1058,7 +1090,7 @@ class HomeViewModel(
                                          .flatMap { it.items.filterIsInstance<PlaylistItem>() }
                                          .distinctBy(::canonicalHomeItemId),
                                  userPlaylists = userPlaylists,
