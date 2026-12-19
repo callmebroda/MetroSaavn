@@ -1,3 +1,6 @@
+/** Rows fetched per page; matches the shared client's batch size. */
+private const val COLLECTION_PAGE_SIZE = 50
+
 /**
  * MetroSaavn - JioSaavn streaming support for Metrolist
  * Licensed under GPL-3.0 | See git history for contributors
@@ -38,7 +41,6 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.shared.jiosaavn.CollectionKind
-import com.metrolist.shared.jiosaavn.JioSaavnApi
 import com.metrolist.shared.jiosaavn.JioSaavnCollection
 import com.metrolist.shared.jiosaavn.JioSaavnCollectionRef
 import com.metrolist.shared.jiosaavn.JioSaavnRepository
@@ -149,7 +151,7 @@ fun JioSaavnCollectionScreen(
                         LaunchedEffect(nearEnd, pendingIds) {
                             if (nearEnd && pendingIds.isNotEmpty() && !loadingMore) {
                                 loadingMore = true
-                                val batch = pendingIds.take(JioSaavnApi.COLLECTION_PAGE_SIZE)
+                                val batch = pendingIds.take(COLLECTION_PAGE_SIZE)
                                 val more = runCatching { repository.songsPage(batch) }.getOrDefault(emptyList())
                                 songs = (songs + more).distinctBy { it.id }
                                 pendingIds = pendingIds.drop(batch.size)
