@@ -1,6 +1,3 @@
-/** Rows fetched per page; matches the shared client's batch size. */
-private const val COLLECTION_PAGE_SIZE = 50
-
 /**
  * MetroSaavn - JioSaavn streaming support for Metrolist
  * Licensed under GPL-3.0 | See git history for contributors
@@ -50,6 +47,9 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.components.isLikedAsState
+
+/** Rows fetched per page; matches the shared client's batch size. */
+private const val COLLECTION_PAGE_SIZE = 50
 
 /**
  * Loads one JioSaavn collection and plays it. [id] may arrive prefixed with `jiosaavn:`
