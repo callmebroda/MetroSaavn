@@ -1,0 +1,28 @@
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/playback/AndroidQueueCoordinator.kt b/androidApp/src/main/kotlin/com/metrolist/android/playback/AndroidQueueCoordinator.kt
+index c6b6d3f..d5d9f1f 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/playback/AndroidQueueCoordinator.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/playback/AndroidQueueCoordinator.kt
+@@ -1,5 +1,6 @@
+ package com.metrolist.android.playback
+ 
++import com.metrolist.shared.jiosaavn.isJioSaavnSongId
+ import android.content.Context
+ import androidx.media3.common.Player
+ import com.metrolist.android.R
+@@ -785,7 +786,15 @@ internal class AndroidQueueCoordinator(
+ 
+     // Continuations belong to the recommendations mode that fetched them.
+     private suspend fun startCurrentRadioPage(seedSongId: String): RadioQueuePage =
+-        if (radioQueueExplicitFeed) {
++        if (seedSongId.isJioSaavnSongId()) {
++            // MetroSaavn: a JioSaavn seed gets JioSaavn's similar songs, so autoplay keeps going
++            // instead of asking YouTube about an id it has never heard of.
++            RadioQueuePage(
++                songs = com.metrolist.shared.jiosaavn.JioSaavnRepository().related(seedSongId),
++                chips = emptyList(),
++                continuation = null,
++            )
++        } else if (radioQueueExplicitFeed) {
+             GlobalYouTubeRepository.instance.startRadioQueue(seedSongId, playlistId = radioQueuePlaylistId, params = radioQueueParams)
+         } else {
+             GlobalYouTubeRepository.instance.startRadioQueue(seedSongId)

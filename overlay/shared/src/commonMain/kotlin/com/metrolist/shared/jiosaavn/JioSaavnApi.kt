@@ -306,11 +306,33 @@ internal object JioSaavnApi {
                         header("User-Agent", USER_AGENT)
                         header("Referer", CDN_REFERER)
                     }.bodyAsText()
-            songsIn(json.parseToJsonElement(body).jsonObject).take(limit).map { it.toSongItem() }
+            val related = songsIn(json.parseToJsonElement(body).jsonObject)
+            if (related.isNotEmpty()) {
+                related.take(limit).map { it.toSongItem() }
+            } else {
+                // The similar-songs feed is not always populated; a title/artist search gives
+                // the queue something genuinely related instead of nothing at all.
+                similarBySearch(songId, limit)
+            }
         }.getOrElse {
             Logger.e(TAG, "related failed for $songId", it)
             emptyList()
         }
+
+    /** Last-resort "similar": search the song's own title and artist, minus the seed itself. */
+    private suspend fun similarBySearch(
+        songId: String,
+        limit: Int,
+    ): List<com.metrolist.shared.model.SongItem> {
+        val details = getSongDetails(songId) ?: return emptyList()
+        val artist = details.moreInfo?.artistMap?.primaryArtists?.firstOrNull()?.name ?: details.moreInfo?.music.orEmpty()
+        val query = listOf(details.title, artist).filter { it.isNotBlank() }.joinToString(" ")
+        if (query.isBlank()) return emptyList()
+        return search(query, limit = limit + 1)
+            .filter { it.id != songId }
+            .take(limit)
+            .map { it.toSongItem() }
+    }
 
     /** Every song object found in a payload, whatever key it sits under. */
     private fun songsIn(root: JsonObject): List<JioSaavnSong> =

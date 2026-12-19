@@ -40,6 +40,7 @@ declare -A PATCHES=(
     ["shared/src/commonMain/kotlin/com/metrolist/shared/utils/CrashReporting.kt"]="0020-shared-no-crash-reporting.patch"
     ["shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt"]="0021-shared-home-shelves.patch"
     ["shared/src/commonMain/kotlin/com/metrolist/shared/repository/LyricsRepository.kt"]="0022-shared-lyrics-lookup.patch"
+    ["androidApp/src/main/kotlin/com/metrolist/android/playback/AndroidQueueCoordinator.kt"]="0023-android-queue-radio.patch"
 )
 
 cd "$WORK"
