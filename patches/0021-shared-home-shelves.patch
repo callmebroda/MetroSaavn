@@ -1,5 +1,5 @@
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
-index 3d7f87c..d192c63 100644
+index 3d7f87c..6d3cbfa 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 @@ -1,5 +1,7 @@
@@ -60,7 +60,20 @@ index 3d7f87c..d192c63 100644
          val restoreGeneration = contentLoadGeneration
          scope.launch {
              combine(
-@@ -937,6 +968,7 @@ class HomeViewModel(
+@@ -747,7 +778,11 @@ class HomeViewModel(
+         loadJob?.cancel()
+         loadJob =
+             scope.launch(Dispatchers.Default) {
+-                if (!PlaybackNetworkStateStore.current.connected) {
++                // MetroSaavn: only trust the offline flag when we already have something to show
++                // and this is not a user refresh. A stale flag used to mean the snapshot was
++                // served forever, with no way back short of a restart.
++                val offlineFlag = !PlaybackNetworkStateStore.current.connected
++                if (offlineFlag && !isRefresh && _uiState.value.hasHomeFeedContent()) {
+                     _uiState.update(HomeUiState::asOfflineSnapshot)
+                     scope.launch { onComplete() }
+                     return@launch
+@@ -937,6 +972,7 @@ class HomeViewModel(
                          val userPlaylistIds = userPlaylists.map { it.id.removePrefix("VL") }.toSet()
                          val sections = mergeAndDeduplicateHomeSections(rawCombined, userPlaylistIds)
  
@@ -68,7 +81,7 @@ index 3d7f87c..d192c63 100644
                          val heardInShortsIds = sections.heardInShortsItemIds()
                          val apiQuickPicks = findQuickPickSongs(sections)
                          val apiKeepListening = findSectionSongs(sections, "FEmusic_listen_again")
-@@ -1713,6 +1745,8 @@ class HomeViewModel(
+@@ -1713,6 +1749,8 @@ class HomeViewModel(
  
      fun refresh(onComplete: () -> Unit) {
          chipContentCache = emptyMap()
@@ -77,7 +90,7 @@ index 3d7f87c..d192c63 100644
          val selectedChip = _uiState.value.selectedChip?.takeUnless { Settings.shared.hidePodcasts && it.isPodcastChip }
          loadHomeData(
              params = selectedChip?.params,
-@@ -2181,6 +2215,8 @@ class HomeViewModel(
+@@ -2181,6 +2219,8 @@ class HomeViewModel(
      data class HomeUiState(
          @Transient val isRestoringCache: Boolean = false,
          val data: List<HomeSection>? = null,
