@@ -44,6 +44,9 @@ class JioSaavnRepository {
         id: String,
     ): JioSaavnCollection? = JioSaavnApi.collection(kind, id)
 
+    suspend fun artistAlbums(artistId: String): List<JioSaavnCollectionRef> =
+        JioSaavnApi.artistAlbums(artistId.rawJioSaavnId())
+
     suspend fun suggestions(query: String, limit: Int = 8): List<String> = JioSaavnApi.suggestions(query, limit)
 
     suspend fun related(

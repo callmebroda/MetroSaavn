@@ -29,6 +29,9 @@ import kotlinx.serialization.json.jsonPrimitive
 
 internal object JioSaavnApi {
     private const val TAG = "JioSaavnApi"
+
+    /** Albums and playlists can be long; this keeps one request from ballooning. */
+    private const val MAX_SONGS_PER_COLLECTION = 200
     private const val BASE_URL = "https://www.jiosaavn.com/api.php"
     private const val USER_AGENT =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -250,7 +253,14 @@ internal object JioSaavnApi {
                         header("Referer", CDN_REFERER)
                     }.bodyAsText()
             val root = json.parseToJsonElement(body).jsonObject
-            val songs = songsIn(root)
+            val songs =
+                when (kind) {
+                    // The artist page only carries ~10 top songs; the rest live behind this call.
+                    CollectionKind.ARTIST -> songsIn(root) + artistMoreSongs(id)
+                    // Album and playlist payloads list ids in `list`; fetch details when the
+                    // modules scan comes back short.
+                    else -> songsIn(root).let { if (it.size >= 2) it else songsByIds(root["list"]) }
+                }.distinctBy { it.id }
             if (songs.isEmpty()) return@runCatching null
             val title =
                 (root["title"] ?: root["name"] ?: root["listname"])
@@ -318,6 +328,102 @@ internal object JioSaavnApi {
             Logger.e(TAG, "related failed for $songId", it)
             emptyList()
         }
+
+    /** The artist's albums, as tappable references for the artist page. */
+    suspend fun artistAlbums(
+        artistId: String,
+        limit: Int = 30,
+    ): List<JioSaavnCollectionRef> =
+        runCatching {
+            val body =
+                client
+                    .get(BASE_URL) {
+                        parameter("__call", "artist.getArtistMoreAlbum")
+                        parameter("artistId", artistId)
+                        parameter("api_version", "4")
+                        parameter("_format", "json")
+                        parameter("ctx", "web6dot0")
+                        parameter("_marker", "0")
+                        header("User-Agent", USER_AGENT)
+                        header("Referer", CDN_REFERER)
+                    }.bodyAsText()
+            val root = json.parseToJsonElement(body).jsonObject
+            buildList {
+                fun scan(element: kotlinx.serialization.json.JsonElement) {
+                    when (element) {
+                        is JsonArray ->
+                            element.forEach { child ->
+                                val obj = child as? JsonObject ?: return@forEach
+                                val id = obj["albumid"]?.jsonPrimitive?.contentOrNull
+                                    ?: obj["id"]?.jsonPrimitive?.contentOrNull
+                                val title = obj["title"]?.jsonPrimitive?.contentOrNull
+                                    ?: obj["name"]?.jsonPrimitive?.contentOrNull
+                                if (!id.isNullOrBlank() && !title.isNullOrBlank()) {
+                                    add(JioSaavnCollectionRef(title = title.decodeHtml(), kind = CollectionKind.ALBUM, id = id))
+                                } else {
+                                    scan(obj)
+                                }
+                            }
+
+                        is JsonObject -> element.values.forEach(::scan)
+                        else -> Unit
+                    }
+                }
+                scan(root)
+            }.distinctBy { it.id }.take(limit)
+        }.getOrElse {
+            Logger.w(TAG, "artist albums failed for $artistId", it)
+            emptyList()
+        }
+
+    /** The artist's remaining songs; the page itself stops at ten. */
+    private suspend fun artistMoreSongs(artistId: String): List<JioSaavnSong> =
+        runCatching {
+            val body =
+                client
+                    .get(BASE_URL) {
+                        parameter("__call", "artist.getArtistMoreSong")
+                        parameter("artistId", artistId)
+                        parameter("api_version", "4")
+                        parameter("_format", "json")
+                        parameter("ctx", "web6dot0")
+                        parameter("_marker", "0")
+                        header("User-Agent", USER_AGENT)
+                        header("Referer", CDN_REFERER)
+                    }.bodyAsText()
+            songsIn(json.parseToJsonElement(body).jsonObject)
+        }.getOrElse { emptyList() }
+
+    /** Album and playlist payloads keep their track ids in a comma-separated `list`. */
+    private suspend fun songsByIds(list: kotlinx.serialization.json.JsonElement?): List<JioSaavnSong> {
+        val ids =
+            list?.jsonPrimitive?.contentOrNull
+                ?.split(',')
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
+                ?.take(MAX_SONGS_PER_COLLECTION)
+                .orEmpty()
+        if (ids.isEmpty()) return emptyList()
+        return runCatching {
+            // song.getDetails accepts several pids at once, so this is one request, not N.
+            val body =
+                client
+                    .get(BASE_URL) {
+                        parameter("__call", "song.getDetails")
+                        parameter("pids", ids.joinToString(","))
+                        parameter("api_version", "4")
+                        parameter("_format", "json")
+                        parameter("ctx", "web6dot0")
+                        parameter("_marker", "0")
+                        header("User-Agent", USER_AGENT)
+                        header("Referer", CDN_REFERER)
+                    }.bodyAsText()
+            songsIn(json.parseToJsonElement(body).jsonObject)
+        }.getOrElse {
+            Logger.w(TAG, "song details by id failed", it)
+            emptyList()
+        }
+    }
 
     /** Last-resort "similar": search the song's own title and artist, minus the seed itself. */
     private suspend fun similarBySearch(

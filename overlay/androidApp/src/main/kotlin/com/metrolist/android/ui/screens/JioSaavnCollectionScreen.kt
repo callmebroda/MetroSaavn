@@ -8,6 +8,9 @@
 
 package com.metrolist.android.ui.screens
 
+import androidx.compose.material3.AssistChip
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,6 +39,7 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.shared.jiosaavn.CollectionKind
 import com.metrolist.shared.jiosaavn.JioSaavnCollection
+import com.metrolist.shared.jiosaavn.JioSaavnCollectionRef
 import com.metrolist.shared.jiosaavn.JioSaavnRepository
 import com.metrolist.shared.jiosaavn.rawJioSaavnId
 import com.metrolist.shared.model.SongItem
@@ -62,18 +66,26 @@ fun JioSaavnCollectionScreen(
     val isPlaying by playerConnection?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) }
 
     var collection by remember { mutableStateOf<JioSaavnCollection?>(null) }
+    // An artist page can open its albums in place, so the back button still means "back".
+    var currentKind by remember { mutableStateOf(kind) }
+    var currentId by remember { mutableStateOf(id) }
+    var albums by remember { mutableStateOf<List<JioSaavnCollectionRef>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
     var showSongMenu by remember { mutableStateOf<SongItem?>(null) }
 
-    LaunchedEffect(kind, id) {
+    LaunchedEffect(currentKind, currentId) {
         loading = true
         failed = false
-        runCatching { repository.collection(kind, id.rawJioSaavnId()) }
+        albums = emptyList()
+        runCatching { repository.collection(currentKind, currentId.rawJioSaavnId()) }
             .onSuccess { result ->
                 collection = result
                 failed = result == null || result.songs.isEmpty()
             }.onFailure { failed = true }
+        if (currentKind == CollectionKind.ARTIST) {
+            runCatching { repository.artistAlbums(currentId) }.onSuccess { albums = it }
+        }
         loading = false
     }
 
@@ -98,7 +110,29 @@ fun JioSaavnCollectionScreen(
 
                 else -> {
                     val songs = collection?.songs.orEmpty()
-                    LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+                    Column {
+                        if (albums.isNotEmpty()) {
+                            Text(
+                                text = "Albums",
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
+                            )
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                items(albums, key = { it.id }) { album ->
+                                    AssistChip(
+                                        onClick = {
+                                            currentKind = CollectionKind.ALBUM
+                                            currentId = album.id
+                                        },
+                                        label = { Text(album.title) },
+                                    )
+                                }
+                            }
+                        }
+                        LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
                         itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
                             SongListItem(
                                 song = song,
@@ -114,6 +148,7 @@ fun JioSaavnCollectionScreen(
                                 isPlaying = isPlaying,
                                 showThumbnail = true,
                             )
+                        }
                         }
                     }
                 }
