@@ -22,7 +22,8 @@ class JioSaavnRepository {
     suspend fun searchSongs(
         query: String,
         limit: Int = 30,
-    ): List<SongItem> = JioSaavnApi.search(query, limit).map { it.toSongItem() }
+        page: Int = 1,
+    ): List<SongItem> = JioSaavnApi.search(query, limit, page).map { it.toSongItem() }
 
     suspend fun streamUrl(
         songId: String,

@@ -37,7 +37,10 @@ object JioSaavnSearch {
 
     val isEnabled: Boolean get() = Settings.shared.jioSaavnSearch
 
-    suspend fun songs(query: String): List<SongItem> {
+    suspend fun songs(
+        query: String,
+        page: Int = 1,
+    ): List<SongItem> {
         if (!isEnabled || query.isBlank()) {
             lastCount = 0
             lastError = if (!isEnabled) "disabled in settings" else null
@@ -49,7 +52,7 @@ object JioSaavnSearch {
             val result =
                 runCatching {
                     // A slow or blocked JioSaavn must never hold up the YouTube results.
-                    withTimeoutOrNull(SEARCH_TIMEOUT_MS) { repository.searchSongs(query, RESULT_LIMIT) }
+                    withTimeoutOrNull(SEARCH_TIMEOUT_MS) { repository.searchSongs(query, RESULT_LIMIT, page) }
                 }.onFailure { Logger.w(TAG, "search failed for '$query' (attempt $attempt)", it) }
                     .getOrNull()
             if (result != null) {
@@ -68,9 +71,12 @@ object JioSaavnSearch {
  * Merges JioSaavn into the top-results page according to the selected search source:
  * "all" appends a JioSaavn section, "jiosaavn" replaces the page with it, "ytm" leaves it alone.
  */
-suspend fun SearchSummaryPage.withJioSaavn(query: String): SearchSummaryPage {
+suspend fun SearchSummaryPage.withJioSaavn(
+    query: String,
+    page: Int = 1,
+): SearchSummaryPage {
     if (Settings.shared.searchSource == SEARCH_SOURCE_YTM) return this
-    val songs = JioSaavnSearch.songs(query)
+    val songs = JioSaavnSearch.songs(query, page)
     if (songs.isEmpty()) return this
 
     val jioSaavnOnly = Settings.shared.searchSource == SEARCH_SOURCE_JIOSAAVN
@@ -83,9 +89,12 @@ suspend fun SearchSummaryPage.withJioSaavn(query: String): SearchSummaryPage {
 }
 
 /** Merges JioSaavn songs into the Songs filter, keeping the page's continuation for YouTube paging. */
-suspend fun SearchResultPage.withJioSaavn(query: String): SearchResultPage {
+suspend fun SearchResultPage.withJioSaavn(
+    query: String,
+    page: Int = 1,
+): SearchResultPage {
     if (Settings.shared.searchSource == SEARCH_SOURCE_YTM) return this
-    val songs = JioSaavnSearch.songs(query)
+    val songs = JioSaavnSearch.songs(query, page)
     if (songs.isEmpty()) return this
 
     val jioSaavnOnly = Settings.shared.searchSource == SEARCH_SOURCE_JIOSAAVN

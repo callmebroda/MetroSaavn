@@ -53,6 +53,7 @@ internal object JioSaavnApi {
     suspend fun search(
         query: String,
         limit: Int = 30,
+        page: Int = 1,
     ): List<JioSaavnSong> =
         runCatching {
             val body =
@@ -65,6 +66,7 @@ internal object JioSaavnApi {
                         parameter("ctx", "android")
                         parameter("q", query)
                         parameter("n", limit.toString())
+                        parameter("p", page.toString())
                         parameter("p", "1")
                         header("User-Agent", USER_AGENT)
                         header("Accept", "application/json, text/plain, */*")

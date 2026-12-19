@@ -1,17 +1,18 @@
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt
-index f6b1780..d48d30f 100644
+index f6b1780..759ef14 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/SearchViewModel.kt
-@@ -4,6 +4,8 @@ import com.metrolist.innertubex.utils.YouTubeUrlParser
+@@ -4,6 +4,9 @@ import com.metrolist.innertubex.utils.YouTubeUrlParser
  import com.metrolist.shared.api.YouTubeRepository
  import com.metrolist.shared.auth.isDelegationInstallationOf
  import com.metrolist.shared.auth.isVisitorPublicationOf
 +import com.metrolist.shared.jiosaavn.isJioSaavnSongId
++import com.metrolist.shared.jiosaavn.JioSaavnSearch
 +import com.metrolist.shared.jiosaavn.withJioSaavn
  import com.metrolist.shared.model.SearchFilter
  import com.metrolist.shared.model.SearchResultPage
  import com.metrolist.shared.model.SearchSuggestions
-@@ -177,10 +179,11 @@ class SearchViewModel(
+@@ -177,10 +180,11 @@ class SearchViewModel(
  
                  try {
                      val summary =
@@ -23,11 +24,11 @@ index f6b1780..d48d30f 100644
 +                            .getSearchSummary(
 +                                currentQuery,
 +                                recordSearchHistory = recordSearchHistory,
-+                            ).withJioSaavn(currentQuery)
++                            ).withJioSaavn(currentQuery, page = 1)
                      if (isCurrentSearchRequest(_uiState.value, currentQuery, filter = null)) {
                          _uiState.update { state ->
                              state.copy(
-@@ -219,11 +222,15 @@ class SearchViewModel(
+@@ -219,11 +223,15 @@ class SearchViewModel(
  
                  try {
                      val result =
@@ -43,21 +44,42 @@ index f6b1780..d48d30f 100644
 +                                recordSearchHistory = recordSearchHistory,
 +                            ).let { page ->
 +                                // Only the Songs filter takes JioSaavn rows; albums/artists stay YouTube's.
-+                                if (filter == SearchFilter.SONG) page.withJioSaavn(currentQuery) else page
++                                if (filter == SearchFilter.SONG) page.withJioSaavn(currentQuery, page = 1) else page
 +                            }
                      if (isCurrentSearchRequest(_uiState.value, currentQuery, filter)) {
                          _uiState.update { state ->
                              state.copy(
-@@ -300,7 +307,15 @@ class SearchViewModel(
+@@ -288,6 +296,18 @@ class SearchViewModel(
+                         return@launch
+                     }
+                     consumedContinuations += continuation
++                    // MetroSaavn: JioSaavn pages alongside YouTube's. Its ids are prefixed, so the
++                    // count of existing rows tells us which page to ask for next.
++                    val jioSaavnNext =
++                        if (filter == SearchFilter.SONG) {
++                            val already =
++                                (_uiState.value.filteredResults?.items ?: emptyList())
++                                    .count { it.id.isJioSaavnSongId() }
++                            val nextPage = (already / JIOSAAVN_PAGE_SIZE) + 1
++                            runCatching { JioSaavnSearch.songs(query, nextPage) }.getOrDefault(emptyList())
++                        } else {
++                            emptyList()
++                        }
+                     _uiState.update { current ->
+                         if (!isCurrentSearchRequest(current, query, filter, submitted) ||
+                             current.filteredResults?.continuation != continuation
+@@ -300,7 +320,17 @@ class SearchViewModel(
                                      nextPage,
                                      continuation,
                                      consumedContinuations,
 -                                )
 +                                ).let { page ->
++                                    val seen = page.items.mapTo(hashSetOf()) { it.id }
++                                    val freshJioSaavn = jioSaavnNext.filterNot { it.id in seen }
 +                                    // New YouTube pages append after our rows; keep JioSaavn results last.
 +                                    page.copy(
 +                                        items =
-+                                            page.items.sortedBy { item ->
++                                            (page.items + freshJioSaavn).sortedBy { item ->
 +                                                if (item.id.isJioSaavnSongId()) 1 else 0
 +                                            },
 +                                    )
@@ -65,3 +87,10 @@ index f6b1780..d48d30f 100644
                              current.copy(
                                  unfilteredResults = merged,
                                  filteredResults = merged.withoutBlockedItems(),
+@@ -782,3 +812,6 @@ internal fun shouldAddSearchHistory(
+     query: String,
+     paused: Boolean,
+ ): Boolean = !paused && !YouTubeUrlParser.isYouTubeUrl(query)
++
++/** Rows per JioSaavn page; the API pages via `p`, so this drives load-more. */
++private const val JIOSAAVN_PAGE_SIZE = 30
