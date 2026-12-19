@@ -12,6 +12,10 @@ on:
   # Every six hours: if Metrolist has a new release, build and publish it. Otherwise do nothing.
   schedule:
     - cron: "0 */6 * * *"
+  # A tag push is an explicit "build this now" that needs only contents write, not Actions.
+  push:
+    tags:
+      - "build-*"
 
 permissions:
   contents: write
@@ -52,7 +56,7 @@ jobs:
 
           # Only two things build: an explicit manual run, or upstream shipping a new release.
           # Commits to this repo never do.
-          if [ "$EVENT" = "workflow_dispatch" ] || [ "$FORCE" = "true" ]; then
+          if [ "$EVENT" = "workflow_dispatch" ] || [ "$EVENT" = "push" ] || [ "$FORCE" = "true" ]; then
             echo "should_build=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
