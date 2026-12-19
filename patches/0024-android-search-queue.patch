@@ -1,0 +1,129 @@
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
+index 41d3925..f6d1d0f 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/SearchScreen.kt
+@@ -35,10 +35,12 @@ import androidx.compose.foundation.layout.widthIn
+ import androidx.compose.foundation.layout.windowInsetsPadding
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.ExperimentalMaterial3Api
++import androidx.compose.material3.ExtendedFloatingActionButton
+ import androidx.compose.material3.FloatingActionButton
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Scaffold
++import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.DisposableEffect
+ import androidx.compose.runtime.LaunchedEffect
+@@ -120,6 +122,10 @@ import com.metrolist.shared.ui.navigation.PredictiveNavigationContent
+ import com.metrolist.shared.ui.navigation.Screen
+ import com.metrolist.shared.ui.screens.SearchScreen
+ import com.metrolist.shared.ui.screens.searchScreenText
++import com.metrolist.android.ui.components.MusicSourceSelector
++import com.metrolist.shared.jiosaavn.JioSaavnSearch
++import com.metrolist.shared.jiosaavn.isJioSaavnSongId
++import com.metrolist.shared.jiosaavn.jioSaavnShareUrl
+ import com.metrolist.shared.utils.ShareUrls
+ import com.metrolist.shared.utils.parseYouTubeStartPositionMs
+ import com.metrolist.shared.utils.parseYouTubeUrl
+@@ -274,6 +280,20 @@ fun SearchScreen(
+         searchViewModel.shared.refreshSearchHistory()
+     }
+ 
++    // MetroSaavn: if JioSaavn is on but contributed nothing, say so instead of failing silently.
++    LaunchedEffect(searchUiState.isSearching, searchUiState.query, isQuerySubmitted) {
++        if (!isQuerySubmitted || searchUiState.isSearching || searchUiState.query.isBlank()) return@LaunchedEffect
++        if (!Settings.shared.jioSaavnSearch) return@LaunchedEffect
++        val contributed =
++            searchUiState.searchSummary?.summaries.orEmpty()
++                .flatMap { it.items }
++                .any { it.id.isJioSaavnSongId() }
++        if (!contributed) {
++            val reason = JioSaavnSearch.lastError ?: "no results"
++            Toast.makeText(context, "JioSaavn: $reason", Toast.LENGTH_LONG).show()
++        }
++    }
++
+     val routeYouTubeUrl: (String) -> Boolean = { text ->
+         dismissKeyboardAndFocus()
+         when (val parsed = parseYouTubeUrl(text)) {
+@@ -455,7 +475,23 @@ fun SearchScreen(
+                             when (item) {
+                                 is SongItem -> {
+                                     searchViewModel.shared.addPlayedSearchSong(item)
+-                                    playSong(item, playerConnection, scope)
++                                    if (item.id.isJioSaavnSongId()) {
++                                        // MetroSaavn: a JioSaavn row queues the JioSaavn results,
++                                        // the way a YouTube row queues its own list.
++                                        val jioSaavnRows =
++                                            (searchUiState.filteredResults?.items ?: emptyList())
++                                                .filterIsInstance<SongItem>()
++                                                .filter { it.id.isJioSaavnSongId() }
++                                        val startIndex =
++                                            jioSaavnRows.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
++                                        if (jioSaavnRows.isNotEmpty()) {
++                                            playerConnection?.playQueue(jioSaavnRows, startIndex, "JioSaavn")
++                                        } else {
++                                            playSong(item, playerConnection, scope)
++                                        }
++                                    } else {
++                                        playSong(item, playerConnection, scope)
++                                    }
+                                 }
+ 
+                                 is AlbumItem -> {
+@@ -557,6 +593,14 @@ fun SearchScreen(
+                         focusRequester = focusRequester,
+                         searchBarEndPadding = searchBarEndPadding,
+                         modifier = Modifier.fillMaxSize(),
++                        sourceSelector = {
++                            MusicSourceSelector(
++                                onSourceChanged = {
++                                    val current = searchUiState.query
++                                    if (current.isNotBlank()) searchViewModel.shared.searchQuery(current)
++                                },
++                            )
++                        },
+                     )
+                 }
+             }
+@@ -582,6 +626,30 @@ fun SearchScreen(
+                     )
+                 }
+             }
++
++            AnimatedVisibility(
++                visible = (isTv || showFloatingAction) && !isImeVisible,
++                enter = fadeIn() + slideInVertically { it / 2 },
++                exit = fadeOut() + slideOutVertically { it / 2 },
++                modifier =
++                    Modifier
++                        .align(Alignment.BottomEnd)
++                        .padding(
++                            end = 16.dp,
++                            bottom = maxOf(imeBottomInset, floatingActionsBottomInset.value) + 84.dp,
++                        ),
++            ) {
++                ExtendedFloatingActionButton(
++                    onClick = {
++                        dismissKeyboardAndFocus()
++                        navigator.navigate(Screen.JioSaavn)
++                    },
++                    icon = { Icon(MetrolistIcons.Outlined.MusicNote, contentDescription = null) },
++                    text = { Text("JioSaavn") },
++                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
++                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
++                )
++            }
+         }
+     }
+ 
+@@ -599,7 +667,7 @@ fun SearchScreen(
+                 val shareIntent =
+                     Intent(Intent.ACTION_SEND).apply {
+                         type = "text/plain"
+-                        putExtra(Intent.EXTRA_TEXT, ShareUrls.song(song.id))
++                        putExtra(Intent.EXTRA_TEXT, if (song.id.isJioSaavnSongId()) song.jioSaavnShareUrl() else ShareUrls.song(song.id))
+                     }
+                 val chooser = Intent.createChooser(shareIntent, shareSongText)
+                 chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

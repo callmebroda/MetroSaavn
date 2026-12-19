@@ -127,7 +127,8 @@ fun JioSaavnCollectionScreen(
                                 contentPadding = PaddingValues(horizontal = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                items(albums, key = { it.id }) { album ->
+                                items(count = albums.size, key = { albums[it].id }) { index ->
+                                    val album = albums[index]
                                     AssistChip(
                                         onClick = {
                                             currentKind = CollectionKind.ALBUM
