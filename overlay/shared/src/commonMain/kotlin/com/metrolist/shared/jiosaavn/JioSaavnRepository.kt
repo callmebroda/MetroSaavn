@@ -36,13 +36,15 @@ class JioSaavnRepository {
 
     suspend fun homeShelves(
         maxShelves: Int = 10,
-        playlistsToExpand: Int = 3,
+        playlistsToExpand: Int = 5,
     ): List<JioSaavnSection> = JioSaavnApi.homeShelves(maxShelves, playlistsToExpand)
 
     suspend fun collection(
         kind: CollectionKind,
         id: String,
     ): JioSaavnCollection? = JioSaavnApi.collection(kind, id)
+
+    suspend fun songsPage(ids: List<String>): List<SongItem> = JioSaavnApi.songsPage(ids)
 
     suspend fun artistAlbums(artistId: String): List<JioSaavnCollectionRef> =
         JioSaavnApi.artistAlbums(artistId.rawJioSaavnId())

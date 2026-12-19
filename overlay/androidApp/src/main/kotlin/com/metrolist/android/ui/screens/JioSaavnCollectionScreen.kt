@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.shared.jiosaavn.CollectionKind
+import com.metrolist.shared.jiosaavn.JioSaavnApi
 import com.metrolist.shared.jiosaavn.JioSaavnCollection
 import com.metrolist.shared.jiosaavn.JioSaavnCollectionRef
 import com.metrolist.shared.jiosaavn.JioSaavnRepository
@@ -70,6 +71,10 @@ fun JioSaavnCollectionScreen(
     var currentKind by remember { mutableStateOf(kind) }
     var currentId by remember { mutableStateOf(id) }
     var albums by remember { mutableStateOf<List<JioSaavnCollectionRef>>(emptyList()) }
+    // Rows already shown, plus whatever the collection has left to fetch.
+    var songs by remember { mutableStateOf<List<SongItem>>(emptyList()) }
+    var pendingIds by remember { mutableStateOf<List<String>>(emptyList()) }
+    var loadingMore by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
     var showSongMenu by remember { mutableStateOf<SongItem?>(null) }
@@ -81,7 +86,9 @@ fun JioSaavnCollectionScreen(
         runCatching { repository.collection(currentKind, currentId.rawJioSaavnId()) }
             .onSuccess { result ->
                 collection = result
-                failed = result == null || result.songs.isEmpty()
+                songs = result?.songs.orEmpty()
+                pendingIds = result?.remainingIds.orEmpty()
+                failed = result == null || songs.isEmpty()
             }.onFailure { failed = true }
         if (currentKind == CollectionKind.ARTIST) {
             runCatching { repository.artistAlbums(currentId) }.onSuccess { albums = it }
@@ -109,7 +116,6 @@ fun JioSaavnCollectionScreen(
                 }
 
                 else -> {
-                    val songs = collection?.songs.orEmpty()
                     Column {
                         if (albums.isNotEmpty()) {
                             Text(
@@ -132,7 +138,24 @@ fun JioSaavnCollectionScreen(
                                 }
                             }
                         }
-                        LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+                        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+                        val nearEnd by remember {
+                            androidx.compose.runtime.derivedStateOf {
+                                val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                                last >= songs.size - 5
+                            }
+                        }
+                        LaunchedEffect(nearEnd, pendingIds) {
+                            if (nearEnd && pendingIds.isNotEmpty() && !loadingMore) {
+                                loadingMore = true
+                                val batch = pendingIds.take(JioSaavnApi.COLLECTION_PAGE_SIZE)
+                                val more = runCatching { repository.songsPage(batch) }.getOrDefault(emptyList())
+                                songs = (songs + more).distinctBy { it.id }
+                                pendingIds = pendingIds.drop(batch.size)
+                                loadingMore = false
+                            }
+                        }
+                        LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
                         itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
                             SongListItem(
                                 song = song,

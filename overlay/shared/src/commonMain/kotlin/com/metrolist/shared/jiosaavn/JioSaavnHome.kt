@@ -18,7 +18,7 @@ import com.metrolist.shared.utils.Logger
 private const val TAG = "JioSaavnHome"
 
 /** How many JioSaavn shelves the Home screen takes; the rest stay in the JioSaavn screen. */
-private const val HOME_SECTION_LIMIT = 10
+private const val HOME_SECTION_LIMIT = 12
 
 /** How long the shelves stay fresh; a Home refresh inside this window costs no network. */
 private const val CACHE_TTL_MS = 15 * 60 * 1000L

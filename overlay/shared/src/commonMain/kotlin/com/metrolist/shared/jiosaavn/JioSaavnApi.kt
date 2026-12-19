@@ -32,6 +32,9 @@ internal object JioSaavnApi {
 
     /** Albums and playlists can be long; this keeps one request from ballooning. */
     private const val MAX_SONGS_PER_COLLECTION = 200
+
+    /** Rows fetched per request; the rest arrive as the user scrolls. */
+    const val COLLECTION_PAGE_SIZE = 50
     private const val BASE_URL = "https://www.jiosaavn.com/api.php"
     private const val USER_AGENT =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -193,7 +196,7 @@ internal object JioSaavnApi {
      * new_albums, charts, ...). Any list whose entries are playable songs becomes a section,
      * so new keys upstream adds show up without a code change.
      */
-    suspend fun home(limitPerSection: Int = 20): List<JioSaavnSection> =
+    suspend fun home(limitPerSection: Int = 50): List<JioSaavnSection> =
         runCatching {
             val body =
                 client
@@ -268,7 +271,12 @@ internal object JioSaavnApi {
                     ?.contentOrNull
                     ?.takeIf { it.isNotBlank() }
                     ?: kind.name.lowercase().replaceFirstChar { it.uppercase() }
-            JioSaavnCollection(title = title, songs = songs.map { it.toSongItem() })
+            val loaded = songs.take(COLLECTION_PAGE_SIZE)
+            JioSaavnCollection(
+                title = title,
+                songs = loaded.map { it.toSongItem() },
+                remainingIds = songs.drop(COLLECTION_PAGE_SIZE).map { it.id },
+            )
         }.getOrElse {
             Logger.e(TAG, "collection ${kind.name} failed for $id", it)
             null
@@ -328,6 +336,11 @@ internal object JioSaavnApi {
             Logger.e(TAG, "related failed for $songId", it)
             emptyList()
         }
+
+    /** Loads one more page of a collection by track id, for infinite scroll. */
+    suspend fun songsPage(ids: List<String>): List<com.metrolist.shared.model.SongItem> =
+        songsByIds(kotlinx.serialization.json.JsonPrimitive(ids.take(COLLECTION_PAGE_SIZE).joinToString(",")))
+            .map { it.toSongItem() }
 
     /** The artist's albums, as tappable references for the artist page. */
     suspend fun artistAlbums(
@@ -479,7 +492,7 @@ internal object JioSaavnApi {
     suspend fun homeShelves(
         maxShelves: Int = 10,
         playlistsToExpand: Int = 6,
-        songsPerShelf: Int = 20,
+        songsPerShelf: Int = 50,
     ): List<JioSaavnSection> =
         coroutineScope {
             val base = home(limitPerSection = songsPerShelf)
@@ -529,4 +542,6 @@ data class JioSaavnCollectionRef(
 data class JioSaavnCollection(
     val title: String,
     val songs: List<com.metrolist.shared.model.SongItem>,
+    /** Track ids not loaded yet; the screen pulls these as the user scrolls. */
+    val remainingIds: List<String> = emptyList(),
 )
