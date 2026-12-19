@@ -1,8 +1,8 @@
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/HomeShelfBuilder.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/HomeShelfBuilder.kt
-index 78f11c6..a1b770d 100644
+index 78f11c6..b6101bc 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/HomeShelfBuilder.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/HomeShelfBuilder.kt
-@@ -113,6 +113,21 @@ object HomeShelfBuilder {
+@@ -113,6 +113,28 @@ object HomeShelfBuilder {
          val heardInShortsIds =
              (state.data.orEmpty() + state.sections + state.chipFeeds.flatMap { it.sections })
                  .heardInShortsItemIds()
@@ -21,17 +21,65 @@ index 78f11c6..a1b770d 100644
 +                )
 +            }
 +
++        // MetroSaavn: the Home source chips decide what Home shows, so a JioSaavn-only view is
++        // possible even if YouTube's feed is slower or larger.
++        val source = com.metrolist.shared.settings.Settings.shared.searchSource
++        val jioSaavnOnly = source == com.metrolist.shared.settings.SEARCH_SOURCE_JIOSAAVN
++        val hideJioSaavn = source == com.metrolist.shared.settings.SEARCH_SOURCE_YTM
++        if (jioSaavnOnly) return jioSaavnShelves
++
          return buildList {
              val seenItemKeys = mutableSetOf<String>()
              val seenShelfTitles = mutableSetOf<String>()
-@@ -463,6 +478,10 @@ object HomeShelfBuilder {
+@@ -463,6 +485,10 @@ object HomeShelfBuilder {
                      }
                  }
              }
 +
 +            // MetroSaavn: JioSaavn shelves go last, inside the same list, so they get the same
 +            // feed-chip and title handling as YouTube's without displacing any of them.
-+            addAll(jioSaavnShelves)
++            if (!hideJioSaavn) addAll(jioSaavnShelves)
          }.map { shelf ->
              val match = sourceWithRankFor(shelf)
              val source = match?.first
+@@ -550,6 +576,7 @@ class HomeShelfCache {
+     private var state: HomeUiState? = null
+     private var text: HomeContentText? = null
+     private var visibility: String? = null
++    private var source: String? = null
+     private var shelves: List<HomeShelf> = emptyList()
+ 
+     fun build(
+@@ -558,7 +585,9 @@ class HomeShelfCache {
+         pageWidth: Dp,
+     ): List<HomeShelf> {
+         val visibility = Settings.shared.homeSectionVisibility
+-        if (this.rawState === state && this.text == text && this.visibility == visibility) {
++        // MetroSaavn: the chosen source changes the shelves, so it belongs in the cache key.
++        val source = Settings.shared.searchSource
++        if (this.rawState === state && this.text == text && this.visibility == visibility && this.source == source) {
+             return shelves
+         }
+         val content =
+@@ -572,11 +601,12 @@ class HomeShelfCache {
+                 loadMoreError = false,
+                 error = null,
+             )
+-        if (this.state != content || this.text != text || this.visibility != visibility) {
++        if (this.state != content || this.text != text || this.visibility != visibility || this.source != source) {
+             shelves = HomeShelfBuilder.build(content, text, pageWidth)
+             this.state = content
+             this.text = text
+             this.visibility = visibility
++            this.source = source
+         }
+         this.rawState = state
+         return shelves
+@@ -584,6 +614,7 @@ class HomeShelfCache {
+ 
+     fun clear() {
+         rawState = null
++        source = null
+         state = null
+         text = null
+         shelves = emptyList()

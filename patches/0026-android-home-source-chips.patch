@@ -1,0 +1,24 @@
+diff --git a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/HomeScreen.kt b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/HomeScreen.kt
+index 3c40125..820bb4c 100644
+--- a/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/HomeScreen.kt
++++ b/androidApp/src/main/kotlin/com/metrolist/android/ui/screens/HomeScreen.kt
+@@ -7,6 +7,7 @@
+ 
+ package com.metrolist.android.ui.screens
+ 
++import com.metrolist.android.ui.components.MusicSourceSelector
+ import android.widget.Toast
+ import androidx.compose.animation.AnimatedVisibility
+ import androidx.compose.animation.fadeIn
+@@ -388,6 +389,11 @@ fun HomeScreen(
+                     }
+ 
+                     else -> {
++                        item(key = "metrosaavn_sources") {
++                            // MetroSaavn: pick a source on Home itself, so neither catalogue
++                            // can hide the other.
++                            MusicSourceSelector(onSourceChanged = { viewModel.shared.refresh {} })
++                        }
+                         item {
+                             ChipShelf(
+                                 options = uiState.chips,
