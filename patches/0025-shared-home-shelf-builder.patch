@@ -1,8 +1,8 @@
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/HomeShelfBuilder.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/HomeShelfBuilder.kt
-index 78f11c6..b6101bc 100644
+index 78f11c6..dbfe79c 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/HomeShelfBuilder.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/HomeShelfBuilder.kt
-@@ -113,6 +113,28 @@ object HomeShelfBuilder {
+@@ -113,6 +113,30 @@ object HomeShelfBuilder {
          val heardInShortsIds =
              (state.data.orEmpty() + state.sections + state.chipFeeds.flatMap { it.sections })
                  .heardInShortsItemIds()
@@ -26,12 +26,14 @@ index 78f11c6..b6101bc 100644
 +        val source = com.metrolist.shared.settings.Settings.shared.searchSource
 +        val jioSaavnOnly = source == com.metrolist.shared.settings.SEARCH_SOURCE_JIOSAAVN
 +        val hideJioSaavn = source == com.metrolist.shared.settings.SEARCH_SOURCE_YTM
-+        if (jioSaavnOnly) return jioSaavnShelves
++        // Only take over the page once there is something to show. Returning an empty list here
++        // is what produced a blank Home when the JioSaavn fetch had not landed yet.
++        if (jioSaavnOnly && jioSaavnShelves.isNotEmpty()) return jioSaavnShelves
 +
          return buildList {
              val seenItemKeys = mutableSetOf<String>()
              val seenShelfTitles = mutableSetOf<String>()
-@@ -463,6 +485,10 @@ object HomeShelfBuilder {
+@@ -463,6 +487,10 @@ object HomeShelfBuilder {
                      }
                  }
              }
@@ -42,7 +44,7 @@ index 78f11c6..b6101bc 100644
          }.map { shelf ->
              val match = sourceWithRankFor(shelf)
              val source = match?.first
-@@ -550,6 +576,7 @@ class HomeShelfCache {
+@@ -550,6 +578,7 @@ class HomeShelfCache {
      private var state: HomeUiState? = null
      private var text: HomeContentText? = null
      private var visibility: String? = null
@@ -50,7 +52,7 @@ index 78f11c6..b6101bc 100644
      private var shelves: List<HomeShelf> = emptyList()
  
      fun build(
-@@ -558,7 +585,9 @@ class HomeShelfCache {
+@@ -558,7 +587,9 @@ class HomeShelfCache {
          pageWidth: Dp,
      ): List<HomeShelf> {
          val visibility = Settings.shared.homeSectionVisibility
@@ -61,7 +63,7 @@ index 78f11c6..b6101bc 100644
              return shelves
          }
          val content =
-@@ -572,11 +601,12 @@ class HomeShelfCache {
+@@ -572,11 +603,12 @@ class HomeShelfCache {
                  loadMoreError = false,
                  error = null,
              )
@@ -75,7 +77,7 @@ index 78f11c6..b6101bc 100644
          }
          this.rawState = state
          return shelves
-@@ -584,6 +614,7 @@ class HomeShelfCache {
+@@ -584,6 +616,7 @@ class HomeShelfCache {
  
      fun clear() {
          rawState = null
