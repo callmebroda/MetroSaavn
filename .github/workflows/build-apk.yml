@@ -1,28 +1,16 @@
 name: Build MetroSaavn APK
 
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - '**.md'
-  schedule:
-    # Every 6 hours (03:00 / 09:00 / 15:00 / 21:00 IST). The resolve job skips the build
-    # when Metrolist has not released, so this costs a few seconds when nothing changed.
-    - cron: '30 21,3,9,15 * * *'
+  # Builds happen only when you ask for one. Pushing a commit no longer starts the pipeline.
   workflow_dispatch:
     inputs:
-      upstream_ref:
-        description: Metrolist tag/branch/sha to build (blank = newest release)
-        required: false
-        default: ''
       force:
-        description: Build even if this upstream version was already built
+        description: "Rebuild even if this upstream version was already built"
         type: boolean
         default: false
-      skip_release:
-        description: Build without publishing a release
-        type: boolean
-        default: false
+  # The schedule only checks whether Metrolist shipped something new; it never builds.
+  schedule:
+    - cron: "0 */6 * * *"
 
 permissions:
   contents: write
