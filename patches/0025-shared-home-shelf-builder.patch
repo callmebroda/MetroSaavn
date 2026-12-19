@@ -1,0 +1,37 @@
+diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/HomeShelfBuilder.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/HomeShelfBuilder.kt
+index 78f11c6..a1b770d 100644
+--- a/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/HomeShelfBuilder.kt
++++ b/shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/HomeShelfBuilder.kt
+@@ -113,6 +113,21 @@ object HomeShelfBuilder {
+         val heardInShortsIds =
+             (state.data.orEmpty() + state.sections + state.chipFeeds.flatMap { it.sections })
+                 .heardInShortsItemIds()
++        val jioSaavnShelves =
++            state.jioSaavnShelves.mapNotNull { section ->
++                val songs = section.items.filterIsInstance<com.metrolist.shared.model.SongItem>()
++                if (songs.isEmpty()) return@mapNotNull null
++                HomeShelf(
++                    key = "jiosaavn:${section.title}",
++                    title = section.title,
++                    items = songs,
++                    style = HomeShelfStyle.CAROUSEL,
++                    headerAction = HomeShelfHeaderAction.PLAY_ALL,
++                    browseId = section.browseId,
++                    label = section.subtitle,
++                )
++            }
++
+         return buildList {
+             val seenItemKeys = mutableSetOf<String>()
+             val seenShelfTitles = mutableSetOf<String>()
+@@ -463,6 +478,10 @@ object HomeShelfBuilder {
+                     }
+                 }
+             }
++
++            // MetroSaavn: JioSaavn shelves go last, inside the same list, so they get the same
++            // feed-chip and title handling as YouTube's without displacing any of them.
++            addAll(jioSaavnShelves)
+         }.map { shelf ->
+             val match = sourceWithRankFor(shelf)
+             val source = match?.first
