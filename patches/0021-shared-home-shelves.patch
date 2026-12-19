@@ -1,5 +1,5 @@
 diff --git a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
-index 3d7f87c..89dcbc3 100644
+index 3d7f87c..d192c63 100644
 --- a/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 +++ b/shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/HomeViewModel.kt
 @@ -1,5 +1,7 @@
@@ -10,19 +10,38 @@ index 3d7f87c..89dcbc3 100644
  import androidx.compose.runtime.snapshotFlow
  import com.metrolist.innertubex.InnerTube
  import com.metrolist.shared.auth.AuthManager
-@@ -253,6 +255,11 @@ class HomeViewModel(
+@@ -253,6 +255,30 @@ class HomeViewModel(
      private val scope: CoroutineScope,
      var likedSongsName: String,
  ) {
 +    // MetroSaavn: JioSaavn shelves survive refreshes; empty until the first fetch lands.
 +    private var jioSaavnShelves: List<com.metrolist.shared.model.HomeSection> = emptyList()
++    private var jioSaavnShelfJob: Job? = null
++
++    /**
++     * MetroSaavn: JioSaavn shelves load on their own. Home's feed loader returns early when the
++     * playback network signal says "disconnected" — a signal that can be stale, while ordinary
++     * HTTP (search, playback) still works. Tying JioSaavn to that gate meant it never loaded.
++     */
++    private fun loadJioSaavnShelves() {
++        if (jioSaavnShelfJob?.isActive == true) return
++        jioSaavnShelfJob =
++            scope.launch {
++                val shelves =
++                    withTimeoutOrNull(JIOSAAVN_SHELF_TIMEOUT_MS) { jioSaavnHomeSections() }
++                        ?: return@launch
++                if (shelves.isEmpty()) return@launch
++                jioSaavnShelves = shelves
++                _uiState.update { it.copy(jioSaavnShelves = shelves) }
++            }
++    }
 +
 +    /** Home waits at most this long for JioSaavn; the shelves are cached after that. */
 +    private val JIOSAAVN_SHELF_TIMEOUT_MS = 3_000L
      val shelfCache = HomeShelfCache()
  
      private val _uiState =
-@@ -277,6 +284,9 @@ class HomeViewModel(
+@@ -277,6 +303,9 @@ class HomeViewModel(
                              it.copy(sections = homeFilter.filterSections(it.sections.withLibraryMusicAlbumsOnly(savedAlbumIds)))
                          },
                  ).withoutHiddenHomeItems(homeFilter)
@@ -32,22 +51,33 @@ index 3d7f87c..89dcbc3 100644
          }.stateIn(scope, SharingStarted.Eagerly, _uiState.value)
  
      @Volatile private var cachedAllContent: HomeUiState? = null
-@@ -937,6 +947,14 @@ class HomeViewModel(
+@@ -334,6 +363,8 @@ class HomeViewModel(
+ 
+     init {
+         AuthManager().restorePersistedSession()
++        // MetroSaavn: fetch JioSaavn shelves on first open, not only on an explicit refresh.
++        loadJioSaavnShelves()
+         val restoreGeneration = contentLoadGeneration
+         scope.launch {
+             combine(
+@@ -937,6 +968,7 @@ class HomeViewModel(
                          val userPlaylistIds = userPlaylists.map { it.id.removePrefix("VL") }.toSet()
                          val sections = mergeAndDeduplicateHomeSections(rawCombined, userPlaylistIds)
  
-+                        // MetroSaavn: JioSaavn shelves have to be in the same publish as the
-+                        // YouTube ones, or Home never renders them. They are cached, so only the
-+                        // first load pays for the fetch, and it is capped so Home cannot hang.
-+                        val jioSaavnNow =
-+                            withTimeoutOrNull(JIOSAAVN_SHELF_TIMEOUT_MS) { jioSaavnHomeSections() }
-+                                ?: jioSaavnShelves
-+                        if (jioSaavnNow.isNotEmpty()) jioSaavnShelves = jioSaavnNow
 +
                          val heardInShortsIds = sections.heardInShortsItemIds()
                          val apiQuickPicks = findQuickPickSongs(sections)
                          val apiKeepListening = findSectionSongs(sections, "FEmusic_listen_again")
-@@ -2181,6 +2199,8 @@ class HomeViewModel(
+@@ -1713,6 +1745,8 @@ class HomeViewModel(
+ 
+     fun refresh(onComplete: () -> Unit) {
+         chipContentCache = emptyMap()
++        // MetroSaavn: independent of the YouTube feed and of the connectivity gate above it.
++        loadJioSaavnShelves()
+         val selectedChip = _uiState.value.selectedChip?.takeUnless { Settings.shared.hidePodcasts && it.isPodcastChip }
+         loadHomeData(
+             params = selectedChip?.params,
+@@ -2181,6 +2215,8 @@ class HomeViewModel(
      data class HomeUiState(
          @Transient val isRestoringCache: Boolean = false,
          val data: List<HomeSection>? = null,
